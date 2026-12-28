@@ -28,6 +28,8 @@ The plugin is a Go module of its own, `github.com/dihedron/sidera-openstack-plug
 * `internal/openstack/network.go` says for each kind what its arguments are in the API. `internal/openstack/rules.go` brings the rules of a course and those of Neutron to one spelling, to compare them. `internal/openstack/keypair.go` keeps key pairs, which are Nova's.
 * `internal/openstack/volume.go` keeps volumes and server groups, and `internal/openstack/server.go` servers. Each finds the `steps` that are due: a line of the difference, and what makes it. `internal/openstack/marks.go` has the marks in the metadata, the creation that is sent once, and the wait.
 * `internal/openstack/console.go` reads the console, and the host keys on it.
+* `internal/openstack/generic.go` keeps the objects of any other collection.
+* `internal/openstack/fleet.go` is the fleet source: a host for each server.
 
 One function says what an operation would change and, with `write`, changes it, so that a simulation and a run cannot disagree.
 

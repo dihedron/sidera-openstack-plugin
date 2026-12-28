@@ -28,6 +28,12 @@
 | Networks and ports of a server are two lists
 | An argument has one type, and a list cannot hold both names and records.
 
+| `become` does not come from the metadata of a server
+| Who can write metadata would decide what runs as root.
+
+| The user of the cloud is `os_user` in the settings of the fleet
+| `user` is there the login user of the hosts, as in the other fleet plugins.
+
 | A simulation goes on when an object is not there yet
 | A course that builds from nothing refers to what its earlier calls would have made: the name stands for the ID.
 

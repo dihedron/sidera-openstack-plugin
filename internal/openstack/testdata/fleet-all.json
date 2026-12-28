@@ -1,0 +1,75 @@
+{
+  "Groups": [
+    {
+      "Name": "db",
+      "Vars": null
+    },
+    {
+      "Name": "web",
+      "Vars": null
+    }
+  ],
+  "Hosts": [
+    {
+      "Name": "db-1",
+      "Address": "203.0.113.4",
+      "User": "root",
+      "Become": "sudo",
+      "Port": 0,
+      "Groups": null,
+      "Vars": {
+        "openstack_flavor": "gone",
+        "openstack_id": "4",
+        "openstack_zone": "nova"
+      },
+      "HostKeys": "",
+      "Unreachable": "",
+      "Jump": "",
+      "Password": "",
+      "BecomePassword": "",
+      "SSHKey": ""
+    },
+    {
+      "Name": "web-1",
+      "Address": "203.0.113.2",
+      "User": "debian",
+      "Become": "sudo",
+      "Port": 2222,
+      "Groups": [
+        "web",
+        "db"
+      ],
+      "Vars": {
+        "openstack_flavor": "small",
+        "openstack_id": "2",
+        "openstack_zone": "nova",
+        "tier": "front"
+      },
+      "HostKeys": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBIr7I/f+T3QI7ppVbj79LUklKsWGQ4bLmQl/jUn/FvliyxKP4yf4x3NFlYlFnWI0rD9/LD7D3V9cyexWcXun2V4=\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGajeaoP6kLCyKn1ILiXhZ4YF85AkwCXhxMAfd5rlheW",
+      "Unreachable": "",
+      "Jump": "",
+      "Password": "",
+      "BecomePassword": "",
+      "SSHKey": ""
+    },
+    {
+      "Name": "web-2",
+      "Address": "",
+      "User": "root",
+      "Become": "sudo",
+      "Port": 0,
+      "Groups": null,
+      "Vars": {
+        "openstack_flavor": "small",
+        "openstack_id": "3",
+        "openstack_zone": "nova"
+      },
+      "HostKeys": "",
+      "Unreachable": "server web-2, in the state BUILD, has no floating address",
+      "Jump": "",
+      "Password": "",
+      "BecomePassword": "",
+      "SSHKey": ""
+    }
+  ]
+}

@@ -83,8 +83,11 @@ func (s *session) ensure(ctx context.Context, key string, w want, write bool) (s
 			return sdk.Plan[objectOut]{}, err
 		}
 		p := sdk.Plan[objectOut]{Changed: true, Diff: "- " + what + "\n"}
-		if write {
-			err = s.remove(ctx, k, w, o)
+		if write && w.empty != nil {
+			err = w.empty(ctx, o)
+		}
+		if write && err == nil {
+			err = s.remove(ctx, k, o)
 		}
 		return p, within("delete "+what, err)
 	}
@@ -306,12 +309,7 @@ func (s *session) finish(ctx context.Context, k kind, w want, o object) error {
 }
 
 // remove deletes an object. One that is gone meanwhile is as the course asks.
-func (s *session) remove(ctx context.Context, k kind, w want, o object) error {
-	if w.empty != nil {
-		if err := w.empty(ctx, o); err != nil {
-			return err
-		}
-	}
+func (s *session) remove(ctx context.Context, k kind, o object) error {
 	_, err := s.do(ctx, http.MethodDelete, k.service, k.at(o), nil, nil)
 	if status(err) == http.StatusNotFound {
 		return nil

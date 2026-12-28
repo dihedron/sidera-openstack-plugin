@@ -1,0 +1,24 @@
+== The rest of the API
+
+`openstack.object` keeps an object of a kind that has no operation of its own, such as a DNS zone or a load balancer:
+
+[source,python]
+----
+openstack.object(os, service = "dns", path = "v2/zones", name = "example.org.", update = "PATCH",
+                 body = json.encode({"email": "ops@example.org", "ttl": 3600}))
+openstack.object(os, service = "load-balancer", path = "v2/lbaas/loadbalancers", name = "www", key = "loadbalancer",
+                 body = json.encode({"description": "the shop"}),
+                 create_body = json.encode({"vip_subnet_id": subnet.out.id, "tags": ["sidera:shop"]}))
+----
+
+`service` and `path` name the collection, as in `openstack.query` (<<Any path>>). The documentation of the service says the rest: whether the API puts a word around an object (`key`), and whether it changes one with `PUT` or `PATCH` (`update`).
+
+Only the fields of `body` are compared and changed. `create_body` has those that count only when the object is made. The plugin knows no schema: the service says what is wrong with a field, and a field that it gives back in another form shows as a change at every run. Put it in `create_body` then.
+
+=== Marks
+
+The plugin cannot mark an object of a kind that it does not know. With `owner` in `openstack.connect`, it changes and deletes only an object with the tag `sidera:OWNER` or the metadata `sidera_owner`. Give the tag with `create_body` where the service has tags. For a service without them, use an endpoint without `owner`.
+
+=== Waiting
+
+The operation ends when the service has taken the request. Some services go on: a load balancer can be changed only when its `provisioning_status` is `ACTIVE` again, and until then a change fails with `precondition`. Use sidera's `retry` for the next call.

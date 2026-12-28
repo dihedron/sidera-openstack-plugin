@@ -21,6 +21,8 @@ The image, the flavor, the networks and the ports are set by the creation only. 
 
 The key pair, the user data, the root volume, the zone and the server group count when the server is made. After that they are not compared.
 
+WARNING: Put no secret in `user_data`: every process of the server can read it from the metadata service, at any time. Make the server, then write the secret over SSH.
+
 === Ports and addresses
 
 `networks` gives the server a new port on each network, which goes with the server. `ports` gives it ports that the course made with `openstack.port`, for a fixed address or for security groups of their own; they stay when the server is deleted. A server with neither gets what the cloud decides, usually the only network of the project.

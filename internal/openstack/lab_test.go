@@ -18,6 +18,25 @@ import (
 // secrets/devstack that the module devstack of the library writes.
 func lab(t *testing.T, change ...func(*connectIn)) *session {
 	t.Helper()
+	in := labLogin(t)
+	for _, c := range change {
+		c(&in)
+	}
+	s, err := connect(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := disconnect(context.WithoutCancel(t.Context()), s); err != nil {
+			t.Error(err)
+		}
+	})
+	return s
+}
+
+// labLogin are the arguments of connect for the lab.
+func labLogin(t *testing.T) connectIn {
+	t.Helper()
 	dir := os.Getenv("LAB")
 	if dir == "" {
 		t.Fatal("LAB is not set: want the directory secrets/devstack of the lab")
@@ -37,21 +56,15 @@ func lab(t *testing.T, change ...func(*connectIn)) *session {
 	if err := json.Unmarshal(read("connection.json"), &at); err != nil {
 		t.Fatal(err)
 	}
-	in := connectIn{AuthURL: at.AuthURL, CredentialID: at.CredentialID, Region: at.Region,
+	return connectIn{AuthURL: at.AuthURL, CredentialID: at.CredentialID, Region: at.Region,
 		CredentialSecret: sdk.Secret(read("credential.secret")), CACert: read("ca.crt"), Interface: "public", Timeout: time.Minute}
-	for _, c := range change {
-		c(&in)
-	}
-	s, err := connect(t.Context(), in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := disconnect(context.WithoutCancel(t.Context()), s); err != nil {
-			t.Error(err)
-		}
-	})
-	return s
+}
+
+// labFleet are the settings of the fleet source for the lab.
+func labFleet(t *testing.T) fleetIn {
+	t.Helper()
+	in := labLogin(t)
+	return fleetIn{AuthURL: in.AuthURL, CredentialID: in.CredentialID, Region: in.Region, CredentialSecret: in.CredentialSecret, CACert: in.CACert, Interface: in.Interface, Timeout: in.Timeout}
 }
 
 // Every kind can be listed, and what the list has is found by its ID.
@@ -251,10 +264,15 @@ func TestLabServer(t *testing.T) {
 	}
 	twice(t, s, volume, volumeIn{Name: disk, Size: 2}) // in use
 	twice(t, s, server, serverIn{Name: name, State: "running", SecurityGroups: []string{name, "default"}, Metadata: map[string]string{"role": "db", "sidera_user": "ubuntu"}, Volumes: []string{disk + "-2"}})
-	twice(t, s, server, serverIn{Name: name, State: "stopped", Metadata: map[string]string{}, Volumes: []string{}})
+	twice(t, s, server, serverIn{Name: name, State: "stopped", Volumes: []string{}})
 	twice(t, s, server, serverIn{Name: name, State: "running", Image: "ubuntu-24.04", Flavor: "ds1G"})
 	failsWith(t, errOf(server(ctx(t), s, serverIn{Name: name, State: "running", Image: cirros}, true)), "precondition", "ubuntu-24.04")
 	failsWith(t, errOf(serverGroup(ctx(t), s, serverGroupIn{Name: name, State: "absent"}, true)), "precondition", "1 servers")
+	in := labFleet(t)
+	in.Owner, in.Select, in.Address, in.Network = name, map[string]string{"role": "db"}, "fixed", name
+	if f, err := fleet(t.Context(), in); err != nil || len(f.Hosts) != 1 || f.Hosts[0].HostKeys != out.HostKeys || f.Hosts[0].User != "ubuntu" || !strings.HasPrefix(f.Hosts[0].Address, "10.77.8.") || f.Hosts[0].Vars["openstack_flavor"] != "ds1G" {
+		t.Errorf("%+v, %v", f, err)
+	}
 	other := lab(t, owner("somebody-else"))
 	failsWith(t, errOf(server(ctx(t), other, serverIn{Name: name, State: "absent"}, true)), "precondition", "somebody-else")
 
@@ -297,4 +315,17 @@ func TestLabVolume(t *testing.T) {
 	failsWith(t, errOf(server(ctx(t), s, serverIn{Name: name + "-none", State: "running", Image: cirros, Flavor: "cirros256", Zone: "no-such-zone", Networks: []string{name}}, true)), "openstack", "availability zone")
 	twice(t, s, server, serverIn{Name: name, State: "absent"})
 	nothingLeft(t, s, "server", "volume")
+}
+
+// An object of a kind that the plugin has no operation for: an address scope
+// of Neutron.
+func TestLabObject(t *testing.T) {
+	t.Parallel()
+	s := lab(t) // without an owner: an address scope has no tags
+	in := genericIn{Service: "network", Path: "address-scopes", Name: labOwner + "-scope", Key: "address_scope", Update: "PUT", State: "absent"}
+	sweep(t, func(ctx sdk.Ctx) []error { return []error{errOf(generic(ctx, s, in, true))} })
+	made := in
+	made.State, made.Create = "present", `{"ip_version": 4}`
+	twice(t, s, generic, made)
+	twice(t, s, generic, in)
 }

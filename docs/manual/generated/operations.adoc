@@ -395,6 +395,82 @@ the object as OpenStack gives it, for json.decode (known after apply)
 openstack.network(os, name = "web", description = "the web servers")
 ----
 
+=== openstack.object
+
+Keeps an object of a kind that has no operation of its own, such as a DNS zone or a load balancer.
+
+_api, ensures._
+
+It works with any collection that follows the common pattern of OpenStack: a list that takes ?name=, a creation by POST, a change by PUT or PATCH, and a deletion by DELETE. The answer of the list has the objects under the last word of path, with _ for -. Only the fields of body are compared, and a list in any order. The operation does not wait for an object that the service still works on: use retry around openstack.query for that.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `service`
+| `string` +
+compute, network, volume, image, or the type of another service in the catalog, such as dns (required)
+
+| `path`
+| `string` +
+the collection under the address of the service, such as v2/lbaas/loadbalancers (required)
+
+| `name`
+| `string` +
+the name of the object, or the ID of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `key`
+| `optional[string]` +
+the word that the API puts around one object, such as loadbalancer; default: none
+
+| `body`
+| `optional[string]` +
+the object without its name, as json.encode gives it; only its fields are compared, and changed
+
+| `create_body`
+| `optional[string]` +
+fields sent only when the object is made, as json.encode gives them; never compared or changed
+
+| `update`
+| `enum{PUT, PATCH}` +
+how the API changes an object (default "PUT")
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when path is not a collection under the address of the service, or a body is not a JSON object or has a name. With not_found when the cloud has no such service or collection. With precondition when the object is in use or still being changed, or when the endpoint has an owner and the object has neither the tag sidera:OWNER nor the metadata sidera_owner: give it with create_body. With quota when the project may not have another. With openstack when the answer has not the expected form, or for anything else that the cloud refuses.
+
+[source,python]
+----
+openstack.object(os, service = "dns", path = "v2/zones", name = "example.org.", update = "PATCH",
+    body = json.encode({"email": "ops@example.org", "ttl": 3600}))
+----
+
 === openstack.port
 
 Keeps a port of a network as the course says, or absent.
@@ -961,3 +1037,85 @@ the object as OpenStack gives it, for json.decode (known after apply)
 ----
 openstack.volume(os, name = "web-1-data", size = 20)
 ----
+
+=== Settings of the fleet source
+
+Under `sources.openstack` in `sidera.yaml`.
+
+.Settings
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `auth_url`
+| `string` +
+the address of Keystone, version 3, such as \https://keystone.example.org:5000/v3 (required)
+
+| `credential_id`
+| `optional[string]` +
+the ID of an application credential, which belongs to one project
+
+| `credential_secret`
+| `optional[secret]` +
+its secret, such as secret("env:OS_SECRET")
+
+| `os_user`
+| `optional[string]` +
+the name of a user of the cloud, instead of an application credential
+
+| `os_password`
+| `optional[secret]` +
+the password of os_user
+
+| `user_domain`
+| `string` +
+the name of the domain of os_user (default "Default")
+
+| `project`
+| `optional[string]` +
+the name of the project, needed with os_user
+
+| `project_domain`
+| `string` +
+the name of the domain of project (default "Default")
+
+| `region`
+| `optional[string]` +
+the region; needed when the cloud has more than one
+
+| `interface`
+| `enum{public, internal}` +
+which addresses of the catalog to use (default "public")
+
+| `ca_cert`
+| `optional[secret]` +
+PEM certificate of the CA of the cloud, if it is not a public one: the only one trusted then
+
+| `timeout`
+| `duration` +
+how long one request may take (default "60s")
+
+| `owner`
+| `optional[string]` +
+only the servers with the mark of this owner are hosts; default: whatever the mark
+
+| `select`
+| `optional[map[string, string]]` +
+only the servers with all of this metadata are hosts, such as {role: web}; default: every server of the project
+
+| `address`
+| `enum{floating, fixed}` +
+which address of a server SSH goes to (default "floating")
+
+| `network`
+| `optional[string]` +
+the name of the network that the address is on; default: any
+
+| `user`
+| `optional[string]` +
+the login user of every host, unless the server has the metadata sidera_user
+
+| `become`
+| `optional[string]` +
+sudo or doas for every host
+|===

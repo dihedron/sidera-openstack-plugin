@@ -171,6 +171,31 @@ func TestServerError(t *testing.T) {
 	failsWith(t, err, "openstack", "state error")
 }
 
+// A server that is deleted is gone, whatever Nova still shows.
+func TestServerGone(t *testing.T) {
+	f := site(t)
+	for i, st := range []string{"DELETED", "SOFT_DELETED"} {
+		f.add("compute/servers", obj([]string{id1, "b"}[i], "web-1", map[string]any{"status": st, "metadata": map[string]any{}}))
+	}
+	s := f.quick(t)
+	for _, name := range []string{"web-1", id1} {
+		if p, err := server(ctx(t), s, serverIn{Name: name, State: "absent"}, true); err != nil || p.Changed {
+			t.Errorf("%s: %+v, %v", name, p, err)
+		}
+	}
+	if p, err := server(ctx(t), s, web(), true); err != nil || !p.Changed {
+		t.Errorf("%+v, %v", p, err)
+	}
+	// the deletion ends when the server shows as deleted
+	f.objects["compute/servers"][2]["status"] = "ACTIVE"
+	id := f.objects["compute/servers"][2]["id"].(string)
+	f.replies["DELETE /compute/v2.1/servers/"+id] = []reply{{status: 204}}
+	f.replies["GET /compute/v2.1/servers/"+id] = []reply{{status: 200, body: `{"server": {"id": "x", "status": "DELETED"}}`}}
+	if p, err := server(ctx(t), s, serverIn{Name: "web-1", State: "absent"}, true); err != nil || !p.Changed {
+		t.Errorf("%+v, %v", p, err)
+	}
+}
+
 // The wait for a server ends with the operation, and says for what it was.
 func TestServerDeadline(t *testing.T) {
 	f := site(t)
@@ -182,7 +207,13 @@ func TestServerDeadline(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "server web-1") {
 		t.Errorf("%v", err)
 	}
-	f.slow, f.console = 0, "no keys here"
+	// a request that was cut short may still be served
+	set := func(console string) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.slow, f.console = 0, console
+	}
+	set("no keys here")
 	c, stop2 := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer stop2()
 	_, err = server(sdk.Ctx{Context: c}, s, web(func(in *serverIn) { in.Name, in.Wait = "web-2", "ssh_keys" }), true)
@@ -190,7 +221,7 @@ func TestServerDeadline(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 	// another call does not read them later: anybody may have printed them
-	f.console = consoleText
+	set(consoleText)
 	_, err = server(ctx(t), s, web(func(in *serverIn) { in.Name, in.Wait = "web-2", "ssh_keys" }), true)
 	failsWith(t, err, "precondition", "host keys are not known")
 }

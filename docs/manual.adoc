@@ -37,6 +37,10 @@ include::manual/23-networks.adoc[]
 
 include::manual/24-servers.adoc[]
 
+include::manual/25-the-rest-of-the-api.adoc[]
+
+include::manual/26-fleet-source.adoc[]
+
 include::manual/27-errors-and-limits.adoc[]
 
 include::manual/28-reference.adoc[]

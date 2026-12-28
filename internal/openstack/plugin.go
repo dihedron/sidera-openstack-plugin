@@ -20,6 +20,7 @@ func Plugin() *sdk.Plugin {
 		Version: metadata.VersionMajor + "." + metadata.VersionMinor + "." + metadata.VersionPatch,
 		Sidera:  "[0.19.0,)",
 		Doc:     "Manages what a project has in an OpenStack cloud: networks, security groups, volumes, key pairs and servers.",
+		Fleet:   sdk.FleetList[fleetIn](fleet),
 		Namespaces: []sdk.Namespace{{
 			Name: "openstack",
 			Connect: sdk.Endpoint[*session, connectIn]{
@@ -42,6 +43,7 @@ func Plugin() *sdk.Plugin {
 				keep("server_group", serverGroup),
 				keep("server", server),
 				reader("console", console),
+				keep("object", generic),
 			},
 		}},
 	}

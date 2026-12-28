@@ -8,7 +8,7 @@ The design is in sidera's repository: [sidera-openstack-plugin.md](https://githu
 
 ## Status
 
-In development: there is no release yet. What works today is the endpoint; the operations that keep networks, subnets, routers, security groups, ports, floating IPs, key pairs, volumes, server groups and servers; and `openstack.info`, `openstack.list`, `openstack.query` and `openstack.console`. Next come the servers of a project as a source of the fleet. It needs sidera 0.19.0 or later.
+In development: there is no release yet. What works today is the endpoint; the operations that keep networks, subnets, routers, security groups, ports, floating IPs, key pairs, volumes, server groups and servers; `openstack.object` for the rest of the API; the servers of a project as a source of the fleet; and `openstack.info`, `openstack.list`, `openstack.query` and `openstack.console`. The first release comes next. It needs sidera 0.19.0 or later.
 
 ## Use
 
@@ -45,6 +45,7 @@ def main(ctx):
 - **TLS** is required, for Keystone and for every address of its catalog; `ca_cert` is for a cloud with a CA of its own.
 - **Marks:** with `owner`, what the plugin makes gets a tag, and what lacks it is never changed or deleted.
 - **Host keys:** `wait = "ssh_keys"` reads those of a new server from its console, through the API, so that the first SSH connection is already checked.
+- **Fleet:** `fleet: [plugin:openstack]` in `sidera.yaml` makes hosts of the servers of a project, with their groups, variables and host keys from the metadata.
 - **Creations** are never sent twice: when an answer is lost, the plugin finds what it made by the key of the call.
 - **Names or IDs:** two objects of one name are the error `ambiguous`, with their IDs.
 
@@ -53,11 +54,12 @@ def main(ctx):
 ## Build
 
 ```bash
-make          # lint, then build for the current platform into dist/
-make test     # tests with coverage and the race detector
-make lab      # the operations against a DevStack (AGENTS.md)
-make docs     # the manual, into build/docs/
-make help     # every target
+make            # lint, then build for the current platform into dist/
+make test       # tests with coverage and the race detector
+make lab        # the operations against a DevStack (AGENTS.md)
+make lab-course # sidera makes a server there and logs in to it over SSH
+make docs       # the manual, into build/docs/
+make help       # every target
 ```
 
 Building needs Go (the version in `go.mod`), [GoReleaser](https://goreleaser.com) v2 and golangci-lint v2.14. To try the binary in a project: `sidera plugin install openstack@VERSION FILE`, with the version that `FILE version` prints.

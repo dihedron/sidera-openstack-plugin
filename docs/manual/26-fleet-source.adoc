@@ -1,0 +1,54 @@
+== The fleet source
+
+The plugin can list the servers of a project as hosts of sidera's fleet, so that a course logs in over SSH to the machines that another course has made. In `sidera.yaml`:
+
+[source,yaml]
+----
+fleet: [plugin:openstack]
+sources:
+  openstack:
+    auth_url: https://keystone.example.org:5000/v3
+    credential_id: 2b85646eaeb2440c855329abd7563cf9
+    credential_secret: env:OS_SECRET
+    owner: sidera-web        # only the servers with this mark
+    select: {role: web}      # and with this metadata
+    address: fixed
+    network: web
+    user: debian
+    become: sudo
+----
+
+`fleet: [fleet.star, plugin:openstack]` adds the servers to the hosts of `fleet.star`; `sidera fleet show` lists them all, and says where each comes from. The source only reads.
+
+=== Settings
+
+Under `sources.openstack`; <<Settings of the fleet source>> gives their types.
+
+* `auth_url`, `credential_id`, `credential_secret`, `project`, `project_domain`, `region`, `interface`, `ca_cert` and `timeout`: how to reach the cloud, as the arguments of `openstack.connect` (<<Endpoints>>). To sign in as a user of the cloud, give `os_user`, `os_password` and `user_domain`.
+* `owner`: only the servers with the mark of this owner are hosts.
+* `select`: metadata, and the value that each key must have. Default: every server of the project.
+* `address`: `floating` (the default) or `fixed`; `network` limits it to the network with this name. IPv4 comes before IPv6.
+* `user`: the login user of every host, unless its metadata says otherwise.
+* `become`: `sudo` or `doas`, for every host.
+
+=== Hosts
+
+Each server that the settings select is a host with the name of the server. Two servers of one name fail the fleet, with their IDs. The metadata of a server says how it is reached:
+
+* **Login:** `sidera_user`, else the setting `user`; `sidera_port`, else SSH's default.
+* **Groups:** those of `sidera_groups`, separated by commas. A group of the same name in `fleet.star` fails the fleet, so that it is never unclear where a group comes from.
+* **Variables:** each key `sidera_var_NAME` gives the variable `NAME`, which must be an identifier. The plugin adds `openstack_id`, `openstack_zone` and `openstack_flavor`.
+
+[source,python]
+----
+openstack.server(os, name = "web-1", image = "debian-13", flavor = "m1.small", networks = ["web"], wait = "ssh_keys",
+    metadata = {"role": "web", "sidera_user": "debian", "sidera_groups": "web,dmz", "sidera_var_tier": "front"})
+----
+
+A server without the address that the settings ask for, such as one that is still being made, is a host marked unreachable, with the reason: sidera lists it and never dials it, and the other hosts run. A value that does not parse, such as a port that is not a number, fails the fleet, and names the server and the key.
+
+WARNING: Whoever can write the metadata of the servers of a project can add a server of their own to a group, and gets what a course sends to that group. Use `owner` and `select` against mistakes, and a project of its own against people. `become` is a setting only, and never comes from metadata. Put no secret in metadata.
+
+=== Host keys
+
+A server that was made with `wait = "ssh_keys"` has its host keys in its metadata (<<Host keys>>), and SSH then accepts only those. Any other is checked against `known_hosts`, as every host is.

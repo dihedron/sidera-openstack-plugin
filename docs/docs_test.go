@@ -230,6 +230,8 @@ func TestOperationReference(t *testing.T) {
 			fmt.Fprintf(&b, "\n[source,python]\n----\n%s\n----\n", strings.TrimPrefix(strings.ReplaceAll(example, "\n  ", "\n"), "  "))
 		}
 	}
+	b.WriteString("\n=== Settings of the fleet source\n\nUnder `sources.openstack` in `sidera.yaml`.\n")
+	table(t, &b, "Settings", "sources.openstack", m.GetFleet(), true)
 	got := b.String()
 	if *update {
 		if err := os.WriteFile(filepath.FromSlash(referenceFile), []byte(got), 0o600); err != nil {
@@ -242,6 +244,35 @@ func TestOperationReference(t *testing.T) {
 	if !strings.Contains(chapters(t, "manual/28-*.adoc"), "include::generated/operations.adoc[]") {
 		t.Errorf("the reference chapter does not include %s", referenceFile)
 	}
+}
+
+// fleetChapter is the text of the chapter on the fleet source.
+func fleetChapter(t *testing.T) string {
+	t.Helper()
+	return chapters(t, "manual/26-*.adoc")
+}
+
+// Every setting of sources.openstack is named in the chapter on the fleet
+// source.
+func TestFleetSettingsNamed(t *testing.T) {
+	var names []string
+	for _, f := range manifest(t).GetFleet().GetFields() {
+		names = append(names, f.GetName())
+	}
+	named(t, fleetChapter(t), "the fleet source chapter", names)
+}
+
+// Every key of the metadata that the fleet source reads, and every variable
+// that it adds, is named in the chapter on the fleet source.
+func TestMetadataNamed(t *testing.T) {
+	var names []string
+	for _, m := range regexp.MustCompile(`"(sidera_[a-z_]+|openstack_[a-z]+)"`).FindAllStringSubmatch(read(t, "../internal/openstack/fleet.go"), -1) {
+		names = append(names, strings.Replace(m[1], "sidera_var_", "sidera_var_NAME", 1))
+	}
+	if !slices.Contains(names, "sidera_port") || !slices.Contains(names, "openstack_id") {
+		t.Fatalf("the keys of fleet.go are not where this test looks: %v", names)
+	}
+	named(t, fleetChapter(t), "the fleet source chapter", names)
 }
 
 // Every kind of error the plugin raises is named in the chapter on errors.

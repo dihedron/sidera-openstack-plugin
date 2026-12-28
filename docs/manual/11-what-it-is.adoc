@@ -2,7 +2,7 @@
 
 sidera-openstack-plugin adds the namespace `openstack` to sidera. Its operations work with what a project has in an OpenStack cloud, through the APIs of the cloud, from the controller. A course needs an address and a credential, and no access to the machines of the cloud.
 
-This version reads: it finds an object by its name, lists the objects of a kind, and reads any path of a service. The operations that ensure networks, security groups, volumes, key pairs and servers follow.
+It keeps networks, subnets, routers, security groups, ports, floating IPs and key pairs as a course says, and reads every kind of object. The operations for volumes and servers follow.
 
 === What it needs
 

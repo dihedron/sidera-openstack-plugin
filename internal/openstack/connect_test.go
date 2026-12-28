@@ -223,16 +223,16 @@ func TestRedirect(t *testing.T) {
 	f := newFake(t)
 	f.add("network/networks", obj("n1", "web"))
 	const call = "GET /network/v2.0/networks"
-	f.replies[call] = []reply{{302, "", map[string]string{"Location": other.URL}}}
+	f.replies[call] = []reply{{status: 302, header: map[string]string{"Location": other.URL}}}
 	s := f.session(t)
 	_, err := s.find(t.Context(), "network", "web")
 	failsWith(t, err, "openstack", "not followed")
-	f.replies[call] = []reply{{302, "", map[string]string{"Location": f.URL + "/network/v2.0/networks?name=web"}}}
+	f.replies[call] = []reply{{status: 302, header: map[string]string{"Location": f.URL + "/network/v2.0/networks?name=web"}}}
 	if o, err := s.find(t.Context(), "network", "web"); err != nil || o == nil {
 		t.Errorf("%v, %v", o, err)
 	}
 	for range 6 {
-		f.replies[call] = append(f.replies[call], reply{302, "", map[string]string{"Location": "/network/v2.0/networks"}})
+		f.replies[call] = append(f.replies[call], reply{status: 302, header: map[string]string{"Location": "/network/v2.0/networks"}})
 	}
 	_, err = s.find(t.Context(), "network", "web")
 	failsWith(t, err, "openstack", "too many redirects")

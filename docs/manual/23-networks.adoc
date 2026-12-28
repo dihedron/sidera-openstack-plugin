@@ -1,0 +1,50 @@
+== Networks and key pairs
+
+Each kind of object has an operation that ensures it, with `state = "present"` (the default) or `"absent"`. Run again, it changes nothing. A simulation shows the difference as a diff.
+
+[source,python]
+----
+net = openstack.network(os, name = "web")
+openstack.subnet(os, name = "web", network = "web", cidr = "10.0.0.0/24",
+                 dns = ["192.0.2.53"], pools = ["10.0.0.100-10.0.0.199"])
+openstack.router(os, name = "out", external_network = "public", subnets = ["web"])
+openstack.security_group(os, name = "web", rules = [
+    {"protocol": "tcp", "ports": "443", "remote": "0.0.0.0/0"},
+    {"protocol": "tcp", "ports": "22", "remote": "192.0.2.0/24"},
+    {"protocol": "any", "remote": "web"},      # the servers of the group, among themselves
+])
+openstack.port(os, name = "vip", network = "web", addresses = ["10.0.0.50"], security_groups = ["web"])
+www = openstack.floating_ip(os, name = "www", network = "public", port = "vip")
+openstack.key_pair(os, name = "ops", public_key = "ssh-ed25519 AAAA... ops")
+log.info(www.out.address)
+----
+
+=== What is compared
+
+An argument that the course leaves out stays as it is in the cloud. One that it gives is compared, and changed when it differs. A list or a map that it gives is complete: `rules = []` removes every rule, and `routes = {}` every route. An empty text means none: `gateway = ""`, `port = ""`.
+
+Some arguments count only when the object is made: the network and the range of a subnet, the network of a port and of a floating IP. A different value fails with `precondition`, and says which argument it is. To replace such an object, the course deletes it first, in sight.
+
+=== Names
+
+Another object is named by its name or its ID. An operation changes only objects of its own project: a network that another project shares can be used, for a port, but not changed. The ID of an object can stand in the place of `name`, to delete one of two that have the same name.
+
+=== Security groups
+
+A rule needs a `protocol`; `any` is all of them. `ports` is a port or a range, for `tcp`, `udp` and `sctp`. `remote` is a range, an address or a group, and a rule that lets traffic in must have it, so that the whole internet is always written out: `0.0.0.0/0`, and `::/0` for IPv6. A rule for a group stands for two, for IPv4 and for IPv6.
+
+OpenStack gives a new group two rules that let everything out. They stay, unless the list has a rule with `direction = "egress"`: then only the rules of the list do.
+
+New rules are added before old ones are removed. The rules are checked before the group is made, so that a mistake never leaves a group without its rules.
+
+=== Marks
+
+With `owner` in `openstack.connect`, what the plugin makes gets the tag `sidera:OWNER`, and what lacks the tag is never changed or deleted. Use an owner in every course that deletes something. Anyone with access to the project can set a tag: it guards against mistakes, not against people.
+
+OpenStack does not take the tag with the creation. The plugin therefore makes the object with a description that starts with `sidera call`, then sets the tag, then the description of the course. A run that is cut short in between leaves an object with that description. When the run is resumed, the same call finds the object and finishes it. Any other run fails with `precondition` and names the ID, and a person deletes the object. A floating IP in this state has no name yet, and another run makes a new one: look for the description with `openstack.list`.
+
+A key pair has no tag, and belongs to the user of the credential. Its public key says which one is meant: a key pair with another key is neither replaced nor deleted.
+
+=== Changes by others
+
+A change carries the revision that the operation has read. If somebody changed the object since, OpenStack refuses, and the operation fails with `concurrent_modification`: run the course again. The rules of a group and the subnets of a router are changed one by one, without this check.

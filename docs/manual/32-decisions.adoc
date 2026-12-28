@@ -16,6 +16,15 @@
 | Two objects of one name are an error
 | OpenStack allows them. To take the first would change the wrong server one day.
 
+| The key of the call goes into the description, and the tag comes after
+| Neutron takes no tag with a creation. With the key in the first request, there is no moment in which an object exists and nobody can tell which call made it.
+
+| A simulation goes on when an object is not there yet
+| A course that builds from nothing refers to what its earlier calls would have made: the name stands for the ID.
+
+| A rule that lets traffic in must say from where
+| Neutron takes a missing range as the whole internet, which nobody should open by leaving something out.
+
 | The filter of a list is compared by the plugin
 | Services differ in what they do with a filter that they do not know, and some ignore it.
 

@@ -64,6 +64,70 @@ a name, such as sidera-web, that marks what the plugin creates; what lacks the m
 how long one request may take; waiting for a server has the deadline of the operation instead (default "60s")
 |===
 
+=== openstack.floating_ip
+
+Keeps a floating IP, and what it leads to, as the course says, or absent.
+
+_api, ensures._
+
+A floating IP has no name, so its description holds the one that the course gives. It leads to a port, or to the only port of a server. It keeps its address while it leads nowhere. The output has the address.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+what tells it from the others: its description, as it has no name; or the ID or the address of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `network`
+| `optional[string]` +
+the external network that it is from, by name or ID; needed to make it, and only its creation sets it
+
+| `port`
+| `optional[string]` +
+the port that it leads to, by name or ID; "" for none; unset keeps the one there is
+
+| `server`
+| `optional[string]` +
+the server that it leads to, by name or ID, instead of port; the server must have one port
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when both port and server are given, or network is missing to make it. With not_found when there is no such network, port or server. With precondition when it is from another network, when the server has no port or more than one, or when the endpoint has an owner and the floating IP lacks its tag. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another. With openstack for anything else that the cloud refuses, such as a port that no router leads to.
+
+[source,python]
+----
+www = openstack.floating_ip(os, name = "www", network = "public", port = "vip")
+log.info(www.out.address)
+----
+
 === openstack.info
 
 Reads an object of the project: a network, a subnet, a router, a security group, a port, a floating IP, a key pair, a volume, a server group, a server, an image or a flavor.
@@ -99,6 +163,10 @@ the object is there
 | `string` +
 its ID; for a key_pair its name (known after apply)
 
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
 | `json`
 | `string` +
 the object as OpenStack gives it, for json.decode (known after apply)
@@ -111,6 +179,61 @@ the object as OpenStack gives it, for json.decode (known after apply)
 image = openstack.info(os, kind = "image", name = "debian-13")
 if image.out.exists:
     log.info(json.decode(image.out.json)["status"])
+----
+
+=== openstack.key_pair
+
+Keeps a key pair for new servers, or absent.
+
+_api, ensures._
+
+The public key is needed always: a key pair has no mark, so the key says which one the course means. The comment at its end does not count. OpenStack can also make the private key; this operation cannot, so that the private key never leaves its owner.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the key pair (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `public_key`
+| `string` +
+the public key, as ssh-keygen writes it; an absent key pair needs it too, as only this key is deleted (required)
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when public_key is not a public key. With precondition when a key pair of this name holds another key. With quota when the user may not have another. With forbidden when the credential may not do this.
+
+[source,python]
+----
+openstack.key_pair(os, name = "ops", public_key = local.read(src = "ops.pub").out.content)
 ----
 
 === openstack.list
@@ -162,6 +285,148 @@ for server in json.decode(down.out.json):
     log.info(server["name"])
 ----
 
+=== openstack.network
+
+Keeps a network of the project as the course says, or absent.
+
+_api, ensures._
+
+Only the arguments that the course gives are compared and changed. A network that is deleted takes its subnets with it, and one that still has ports is not deleted. A network that another project shares is not found here: a course uses it, and never changes it.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the network, or the ID of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `description`
+| `optional[string]` +
+the description; unset keeps the one there is
+
+| `mtu`
+| `optional[int]` +
+the largest packet, in bytes; unset leaves it to the cloud
+
+| `port_security`
+| `optional[bool]` +
+whether new ports filter addresses and take security groups; unset leaves it to the cloud
+
+| `external`
+| `optional[bool]` +
+a network that leads out of the cloud; seldom allowed to a project
+
+| `shared`
+| `optional[bool]` +
+a network that every project can use; seldom allowed to a project
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with ambiguous when two networks have the name. With precondition when the endpoint has an owner and the network lacks its tag, when it is half made by another run, or when it is in use. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another. With forbidden when the credential may not do this, such as external or shared in most clouds.
+
+[source,python]
+----
+openstack.network(os, name = "web", description = "the web servers")
+----
+
+=== openstack.port
+
+Keeps a port of a network as the course says, or absent.
+
+_api, ensures._
+
+A port made before its server gives the server a fixed address, and stays when the server goes. The network is needed to make it, and never changes after that. The lists that the course gives are complete. The output has the first address.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the port, or the ID of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `description`
+| `optional[string]` +
+the description; unset keeps the one there is
+
+| `network`
+| `optional[string]` +
+the network, by name or ID; needed to make the port, and only its creation sets it
+
+| `addresses`
+| `optional[list[string]]` +
+the addresses of the port: all of them; unset lets the cloud choose one
+
+| `security_groups`
+| `optional[list[string]]` +
+the security groups, by name or ID: all of them; unset keeps those there are, and a new port gets the group default
+
+| `allowed_addresses`
+| `optional[list[string]]` +
+other addresses or ranges that the server may use, such as a virtual IP: all of them; unset keeps those there are
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when an address is not one, or network is missing to make it. With not_found when there is no such network or security group. With precondition when it is on another network, or when the endpoint has an owner and the port lacks its tag. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another. With openstack for anything else that the cloud refuses, such as an address that is taken.
+
+[source,python]
+----
+vip = openstack.port(os, name = "vip", network = "web", addresses = ["10.0.0.50"], security_groups = ["web"])
+----
+
 === openstack.query
 
 Reads any path of a service, with GET.
@@ -204,4 +469,217 @@ the answer, for json.decode
 ----
 limits = json.decode(openstack.query(os, service = "compute", path = "limits").out.json)
 free = limits["limits"]["absolute"]["maxTotalCores"] - limits["limits"]["absolute"]["totalCoresUsed"]
+----
+
+=== openstack.router
+
+Keeps a router as the course says, with the subnets it joins, or absent.
+
+_api, ensures._
+
+The list of subnets is complete: the router leaves the others. New subnets come first and old ones go last, so that a route always has the subnet of its next hop. An absent router first loses its routes and leaves its subnets, which stay.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the router, or the ID of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent; an absent router first leaves its subnets (default "present")
+
+| `description`
+| `optional[string]` +
+the description; unset keeps the one there is
+
+| `external_network`
+| `optional[string]` +
+the network that leads out of the cloud, by name or ID; "" for none; unset keeps the one there is
+
+| `subnets`
+| `optional[list[string]]` +
+the subnets that the router joins, by name or ID: all of them; unset keeps those there are
+
+| `routes`
+| `optional[map[string, string]]` +
+routes of the router, from a range to the address of the next hop: all of them; unset keeps those there are
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with not_found when there is no such network or subnet. With precondition when the endpoint has an owner and the router lacks its tag, or when a floating IP needs the subnet that it would leave. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another. With openstack for anything else that the cloud refuses.
+
+[source,python]
+----
+openstack.router(os, name = "out", external_network = "public", subnets = ["web"])
+----
+
+=== openstack.security_group
+
+Keeps a security group and its rules as the course says, or absent.
+
+_api, ensures._
+
+The list of rules is complete: rules that it does not have are removed, after the new ones are added. OpenStack gives a new group two rules that let everything out; they stay unless the list has a rule with the direction egress. A rule that lets traffic in must say from where: the whole internet is written 0.0.0.0/0, and ::/0 for IPv6. A rule for a group stands for two, for IPv4 and for IPv6. The group may name itself.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the group, or the ID of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `description`
+| `optional[string]` +
+the description; unset keeps the one there is
+
+| `rules`
+| `optional[list[record{direction: enum{ingress, egress}, protocol: string, ports: string, remote: string}]]` +
+the rules: all of them, others are removed; the two that let everything out stay unless a rule here has the direction egress; unset keeps those there are
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when a rule is wrong: then nothing is made. With not_found when a rule names a group that is not there. With precondition when the endpoint has an owner and the group lacks its tag, or when a port uses the group to delete. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another group or rule.
+
+[source,python]
+----
+openstack.security_group(os, name = "web", rules = [
+    {"protocol": "tcp", "ports": "443", "remote": "0.0.0.0/0"},
+    {"protocol": "tcp", "ports": "22", "remote": "192.0.2.0/24"},
+    {"protocol": "any", "remote": "web"},
+])
+----
+
+=== openstack.subnet
+
+Keeps a subnet of a network as the course says, or absent.
+
+_api, ensures._
+
+The network and the range are needed to make it, and never change after that. The other arguments that the course gives are compared and changed; the lists are complete. The name servers are asked in the order of the list, so their order counts.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the subnet, or the ID of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `description`
+| `optional[string]` +
+the description; unset keeps the one there is
+
+| `network`
+| `optional[string]` +
+the network, by name or ID; needed to make the subnet, and only its creation sets it
+
+| `cidr`
+| `optional[string]` +
+the range, such as 10.0.0.0/24; needed to make the subnet, and only its creation sets it
+
+| `gateway`
+| `optional[string]` +
+the address of the gateway; "" for none; unset leaves it to the cloud, which takes the first address
+
+| `dns`
+| `optional[list[string]]` +
+the addresses of the name servers, in the order in which they are asked; unset keeps those there are
+
+| `dhcp`
+| `optional[bool]` +
+whether the cloud gives the addresses with DHCP; unset leaves it to the cloud, which does
+
+| `pools`
+| `optional[list[string]]` +
+the ranges from which ports get their addresses, such as 10.0.0.100-10.0.0.199; unset is the whole range
+
+| `routes`
+| `optional[map[string, string]]` +
+routes that the servers get, from a range to the address of the next hop; unset keeps those there are
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when the range is not one, or network or cidr is missing to make it. With not_found when there is no such network. With precondition when it is on another network or has another range, when the endpoint has an owner and the subnet lacks its tag, or when a port or a router uses what would go. With concurrent_modification when somebody else changed it meanwhile: run the course again. With openstack for anything else that the cloud refuses, such as a range that overlaps another one.
+
+[source,python]
+----
+openstack.subnet(os, name = "web", network = "web", cidr = "10.0.0.0/24", dns = ["192.0.2.53"], pools = ["10.0.0.100-10.0.0.199"])
 ----

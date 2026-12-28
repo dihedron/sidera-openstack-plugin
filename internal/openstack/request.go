@@ -115,6 +115,13 @@ func (s *session) do(ctx context.Context, method, service, path string, body any
 	return answer{body: b, header: resp.Header}, nil
 }
 
+// decode reads JSON, with its numbers as they are written.
+func decode(b []byte, out any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	return d.Decode(out)
+}
+
 // get reads a path of a service into out. Numbers stay as they are written,
 // so that an object is given back as the cloud gave it.
 func (s *session) get(ctx context.Context, service, path string, out any) error {
@@ -122,9 +129,7 @@ func (s *session) get(ctx context.Context, service, path string, out any) error 
 	if err != nil {
 		return err
 	}
-	d := json.NewDecoder(bytes.NewReader(a.body))
-	d.UseNumber()
-	if err := d.Decode(out); err != nil {
+	if err := decode(a.body, out); err != nil {
 		return sdk.Errorf("openstack", "%s: GET %s /%s: the answer is not the JSON expected: %v", s.base, service, path, err)
 	}
 	return nil
@@ -189,6 +194,15 @@ func status(err error) int {
 		return r.status
 	}
 	return 0
+}
+
+// refusalType is Neutron's name of a refusal, and "" for any other error.
+func refusalType(err error) string {
+	var r *refusal
+	if errors.As(err, &r) {
+		return r.typ
+	}
+	return ""
 }
 
 // failed turns an error of a request into the one that the user reads, with

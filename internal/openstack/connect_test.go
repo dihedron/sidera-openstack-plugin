@@ -2,6 +2,7 @@ package openstack
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -203,7 +204,10 @@ func TestInterface(t *testing.T) {
 // The certificate of the cloud is checked, against ca_cert when it is given.
 func TestCertificate(t *testing.T) {
 	f := bare()
-	f.Server = httptest.NewTLSServer(f)
+	f.Server = httptest.NewUnstartedServer(f)
+	// nothing but the post-quantum key exchange: the plugin must have it
+	f.TLS = &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}
+	f.StartTLS()
 	t.Cleanup(f.Close)
 	f.serve(f.URL)
 	_, err := f.session(t).find(t.Context(), "network", "web")

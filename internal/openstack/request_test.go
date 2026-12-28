@@ -20,7 +20,7 @@ var now = map[string]string{"Retry-After": "0"}
 func TestRetry(t *testing.T) {
 	f := newFake(t)
 	f.add("network/networks", obj("n1", "web"))
-	f.replies[networks] = []reply{{429, "", now}, {502, "", now}, {503, "", now}, {504, "", now}}
+	f.replies[networks] = []reply{{status: 429, header: now}, {status: 502, header: now}, {status: 503, header: now}, {status: 504, header: now}}
 	s := f.session(t)
 	if o, err := s.find(t.Context(), "network", "web"); err != nil || o == nil {
 		t.Fatalf("%v, %v", o, err)
@@ -30,7 +30,7 @@ func TestRetry(t *testing.T) {
 	}
 
 	const post = "POST /network/v2.0/networks"
-	f.asked, f.replies[post] = nil, []reply{{429, "", now}, {503, "", now}}
+	f.asked, f.replies[post] = nil, []reply{{status: 429, header: now}, {status: 503, header: now}}
 	_, err := s.do(t.Context(), http.MethodPost, "network", "networks", map[string]any{}, nil)
 	failsWith(t, err, "openstack", "503: Service Unavailable")
 	if len(f.asked) != 2 {
@@ -38,7 +38,7 @@ func TestRetry(t *testing.T) {
 	}
 
 	for range maxRetries + 5 {
-		f.replies[networks] = append(f.replies[networks], reply{503, "", now})
+		f.replies[networks] = append(f.replies[networks], reply{status: 503, header: now})
 	}
 	f.asked = nil
 	_, err = s.find(t.Context(), "network", "web")
@@ -57,7 +57,7 @@ func TestRetryAndDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	hour := map[string]string{"Retry-After": "3600"}
-	f.replies[networks] = []reply{{503, `{"message": "busy"}`, hour}, {503, "", hour}}
+	f.replies[networks] = []reply{{status: 503, body: `{"message": "busy"}`, header: hour}, {status: 503, header: hour}}
 	start := time.Now()
 	c, stop := context.WithTimeout(t.Context(), time.Minute)
 	defer stop()
@@ -114,7 +114,7 @@ func TestErrorKinds(t *testing.T) {
 		{400, `{"faultstring": "Bad\n\u001b[31m thing"}`, "openstack", "Bad [31m thing"},
 	} {
 		f := newFake(t)
-		f.replies["DELETE /network/v2.0/networks/n1"] = []reply{{c.status, c.body, id}}
+		f.replies["DELETE /network/v2.0/networks/n1"] = []reply{{status: c.status, body: c.body, header: id}}
 		_, err := f.session(t).do(t.Context(), http.MethodDelete, "network", "networks/n1", nil, nil)
 		failsWith(t, err, c.kind, c.say, "req-42", "DELETE network /networks/n1")
 		if status(err) != c.status {
@@ -138,13 +138,13 @@ func TestOddAnswers(t *testing.T) {
 		`{"networks": ["` + strings.Repeat("x", maxAnswer) + `"]}`:                   "longer than",
 	} {
 		f := newFake(t)
-		f.replies[networks] = []reply{{200, body, nil}}
+		f.replies[networks] = []reply{{status: 200, body: body}}
 		_, err := f.session(t).find(t.Context(), "network", "web")
 		failsWith(t, err, "openstack", say)
 	}
 	f := newFake(t)
 	id := "0123456789abcdef0123456789abcdef"
-	f.replies[networks+"/"+id] = []reply{{200, `{}`, nil}}
+	f.replies[networks+"/"+id] = []reply{{status: 200, body: `{}`}}
 	_, err := f.session(t).find(t.Context(), "network", id)
 	failsWith(t, err, "openstack", "no network")
 }

@@ -122,14 +122,14 @@ func TestList(t *testing.T) {
 	failsWith(t, err, "invalid_argument", "limit")
 	_, err = list(ctx(t), s, listIn{Kind: "server", Limit: 9, Filter: map[string]string{"stauts": "ACTIVE"}})
 	failsWith(t, err, "invalid_argument", "stauts")
-	f.replies["GET /volume/v3/volumes/detail"] = []reply{{403, "", nil}}
+	f.replies["GET /volume/v3/volumes/detail"] = []reply{{status: 403}}
 	_, err = list(ctx(t), s, listIn{Kind: "volume", Limit: 9})
 	failsWith(t, err, "forbidden")
 }
 
 func TestQuery(t *testing.T) {
 	f := newFake(t)
-	f.replies["GET /dns/v2/zones"] = []reply{{200, `{"zones": [], "n": 12345678901234567890}`, nil}, {403, "", nil}}
+	f.replies["GET /dns/v2/zones"] = []reply{{status: 200, body: `{"zones": [], "n": 12345678901234567890}`}, {status: 403}}
 	s := f.session(t)
 	out, err := query(ctx(t), s, queryIn{Service: "dns", Path: "v2/zones?limit=5"})
 	if err != nil || !out.Exists || out.JSON != `{"zones": [], "n": 12345678901234567890}` || f.asked[0] != "GET /dns/v2/zones?limit=5" {

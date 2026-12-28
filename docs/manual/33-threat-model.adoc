@@ -28,6 +28,18 @@ The operator and the course trust the plugin. The plugin trusts the cloud as far
 | Two objects of one name are an error, with their IDs
 | An object that somebody renamed
 
+| A course deletes or changes what others own
+| `owner`: what lacks the tag is not touched. No operation acts on many objects. Only objects of the project are changed
+| Without `owner`, everything of the project; anyone with access to the project can set a tag
+
+| A creation is sent twice, and costs twice
+| It is never sent again unless the cloud says that it did nothing; an object is found by the key of its call
+| An object that a run cut short has left half made: it has to be deleted by hand
+
+| A security group opens more than was meant
+| `remote` is required for what comes in; the list of rules is complete, so a rule that somebody added goes at the next run
+|
+
 | A cloud sends huge, endless or malformed answers
 | At most 32 MiB for an answer and 1000 pages for a list; the reader of errors is fuzzed, and what it gives is one short line without control characters
 | The limits of Go's JSON decoder

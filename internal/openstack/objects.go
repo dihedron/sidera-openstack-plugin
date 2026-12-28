@@ -35,6 +35,18 @@ func (o object) text(field string) string {
 	return string(b)
 }
 
+// objects is a field of the object that is a list of objects.
+func (o object) objects(field string) []object {
+	list, _ := o[field].([]any)
+	var out []object
+	for _, v := range list {
+		if m, ok := v.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // kind is where the API has a kind of object, and what is particular to it.
 type kind struct {
 	service string
@@ -85,7 +97,12 @@ var uuid = regexp.MustCompile(`^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{
 // if there is none. Two with that name are the error ambiguous, with their
 // IDs: to take the first one would change the wrong object one day.
 func (s *session) find(ctx context.Context, name, ref string) (object, error) {
-	k := kinds[name]
+	return s.search(ctx, kinds[name], name, ref)
+}
+
+// search is find for a kind that the caller may have changed, such as one
+// that leaves out what others share.
+func (s *session) search(ctx context.Context, k kind, name, ref string) (object, error) {
 	if ref == "" {
 		return nil, sdk.Errorf("invalid_argument", "the name of the %s is empty", title(name))
 	}
@@ -194,11 +211,6 @@ func (s *session) all(ctx context.Context, k kind, q url.Values) ([]object, erro
 // nil if it is the last. Only the query of the link is used: behind a proxy
 // the rest is often an address that nobody can reach, or one without TLS.
 func (k kind) page(page map[string]json.RawMessage) ([]object, url.Values, error) {
-	decode := func(raw json.RawMessage, out any) error {
-		d := json.NewDecoder(strings.NewReader(string(raw)))
-		d.UseNumber()
-		return d.Decode(out)
-	}
 	var items []object
 	raw, ok := page[k.many]
 	if !ok {
@@ -249,7 +261,10 @@ type infoIn struct {
 type objectOut struct {
 	Exists bool   `sidera:"exists" doc:"the object is there"`
 	ID     string `sidera:"id,known_after_apply" doc:"its ID; for a key_pair its name"`
-	JSON   string `sidera:"json,known_after_apply" doc:"the object as OpenStack gives it, for json.decode"`
+	// Address saves the course from taking the JSON apart for what it most
+	// often wants of these two kinds.
+	Address string `sidera:"address,known_after_apply" doc:"the address of a floating_ip, or the first one of a port; empty for the other kinds"`
+	JSON    string `sidera:"json,known_after_apply" doc:"the object as OpenStack gives it, for json.decode"`
 }
 
 // out is an object as an operation gives it back; nil is one that is absent.
@@ -258,7 +273,13 @@ func (k kind) out(o object) (objectOut, error) {
 		return objectOut{}, nil
 	}
 	b, err := json.Marshal(o)
-	return objectOut{Exists: true, ID: k.idOf(o), JSON: string(b)}, err
+	address := o.text("floating_ip_address")
+	for _, a := range o.objects("fixed_ips") {
+		if address == "" {
+			address = a.text("ip_address")
+		}
+	}
+	return objectOut{Exists: true, ID: k.idOf(o), Address: address, JSON: string(b)}, err
 }
 
 func info(ctx sdk.Ctx, s *session, in infoIn) (objectOut, error) {

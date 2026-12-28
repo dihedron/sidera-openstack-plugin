@@ -31,6 +31,13 @@ func Plugin() *sdk.Plugin {
 				reader("info", info),
 				reader("list", list),
 				reader("query", query),
+				keep("network", network),
+				keep("subnet", subnet),
+				keep("router", router),
+				keep("security_group", securityGroup),
+				keep("port", port),
+				keep("floating_ip", floatingIP),
+				keep("key_pair", keyPair),
 			},
 		}},
 	}
@@ -57,4 +64,13 @@ func reader[In, Out any](name string, f func(sdk.Ctx, *session, In) (Out, error)
 		out, err := f(ctx, s, in)
 		return sdk.Plan[Out]{Out: out}, err
 	}}
+}
+
+// keep is an operation that ensures a state: f says what it would change,
+// and with write changes it, so that the two cannot disagree.
+func keep[In, Out any](name string, f func(ctx sdk.Ctx, s *session, in In, write bool) (sdk.Plan[Out], error)) sdk.Operation {
+	run := func(write bool) func(sdk.Ctx, *session, In) (sdk.Plan[Out], error) {
+		return func(ctx sdk.Ctx, s *session, in In) (sdk.Plan[Out], error) { return f(ctx, s, in, write) }
+	}
+	return sdk.APIOp[*session, In, Out]{Name: name, Doc: doc(name), Effect: sdk.Ensures, Check: run(false), Fused: run(true)}
 }

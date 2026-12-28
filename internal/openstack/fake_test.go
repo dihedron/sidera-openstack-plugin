@@ -27,6 +27,7 @@ type reply struct {
 	status int
 	body   string
 	header map[string]string
+	after  bool // the request is carried out first: its answer is lost
 }
 
 // fake is a cloud: Keystone, Nova, Neutron, Cinder and Glance at one address,
@@ -40,6 +41,7 @@ type fake struct {
 	pages   int                // the length of a page; 0 is no pages
 	replies map[string][]reply // by "GET /network/v2.0/networks": given first, in order
 	asked   []string           // the requests, but those to Keystone
+	ids     int                // of the objects made so far
 	signed  int                // how many times somebody signed in
 	valid   map[string]bool    // the tokens
 	revoked []string
@@ -94,6 +96,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.asked = append(f.asked, call+query1(r.URL))
 	if rs := f.replies[call]; len(rs) > 0 {
 		f.replies[call] = rs[1:]
+		if rs[0].after {
+			f.serveObjects(httptest.NewRecorder(), r)
+		}
 		for k, v := range rs[0].header {
 			w.Header().Set(k, v)
 		}
@@ -101,6 +106,11 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(rs[0].body))
 		return
 	}
+	f.serveObjects(w, r)
+}
+
+// serveObjects answers for the services other than Keystone.
+func (f *fake) serveObjects(w http.ResponseWriter, r *http.Request) {
 	for service, root := range roots {
 		if rest, ok := strings.CutPrefix(r.URL.Path, root); ok {
 			if !f.valid[r.Header.Get("X-Auth-Token")] {
@@ -154,6 +164,10 @@ func (f *fake) identity(w http.ResponseWriter, r *http.Request) {
 
 // collection answers for the objects of a service.
 func (f *fake) collection(w http.ResponseWriter, r *http.Request, service, rest string) {
+	if r.Method != http.MethodGet {
+		f.write(w, r, service, rest)
+		return
+	}
 	for name, k := range kinds {
 		if k.service != service {
 			continue
@@ -185,6 +199,9 @@ func (f *fake) many(w http.ResponseWriter, r *http.Request, k kind, service stri
 	all := slices.Clone(f.objects[service+"/"+k.path])
 	if n := q.Get("name"); n != "" && k.byName {
 		all = slices.DeleteFunc(all, func(o map[string]any) bool { return o["name"] != n })
+	}
+	if d := q.Get("device_id"); d != "" {
+		all = slices.DeleteFunc(all, func(o map[string]any) bool { return o["device_id"] != d })
 	}
 	from, _ := strconv.Atoi(q.Get("marker"))
 	page := all[min(from, len(all)):]

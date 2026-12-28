@@ -25,4 +25,4 @@ def main(ctx):
 
 The token stays in the memory of the plugin. A new one takes its place shortly before it expires, and it is revoked when the run ends.
 
-`owner` is the mark of what the course makes. No operation of this version makes anything, so it is only checked.
+`owner` marks what the course makes, and guards what it did not (<<Marks>>).

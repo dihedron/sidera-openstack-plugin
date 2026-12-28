@@ -38,3 +38,92 @@ Fails:
 Example:
   limits = json.decode(openstack.query(os, service = "compute", path = "limits").out.json)
   free = limits["limits"]["absolute"]["maxTotalCores"] - limits["limits"]["absolute"]["totalCoresUsed"]
+
+# openstack.network
+
+Keeps a network of the project as the course says, or absent.
+
+Only the arguments that the course gives are compared and changed. A network that is deleted takes its subnets with it, and one that still has ports is not deleted. A network that another project shares is not found here: a course uses it, and never changes it.
+
+Fails:
+  With ambiguous when two networks have the name. With precondition when the endpoint has an owner and the network lacks its tag, when it is half made by another run, or when it is in use. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another. With forbidden when the credential may not do this, such as external or shared in most clouds.
+
+Example:
+  openstack.network(os, name = "web", description = "the web servers")
+
+# openstack.subnet
+
+Keeps a subnet of a network as the course says, or absent.
+
+The network and the range are needed to make it, and never change after that. The other arguments that the course gives are compared and changed; the lists are complete. The name servers are asked in the order of the list, so their order counts.
+
+Fails:
+  With invalid_argument when the range is not one, or network or cidr is missing to make it. With not_found when there is no such network. With precondition when it is on another network or has another range, when the endpoint has an owner and the subnet lacks its tag, or when a port or a router uses what would go. With concurrent_modification when somebody else changed it meanwhile: run the course again. With openstack for anything else that the cloud refuses, such as a range that overlaps another one.
+
+Example:
+  openstack.subnet(os, name = "web", network = "web", cidr = "10.0.0.0/24", dns = ["192.0.2.53"], pools = ["10.0.0.100-10.0.0.199"])
+
+# openstack.router
+
+Keeps a router as the course says, with the subnets it joins, or absent.
+
+The list of subnets is complete: the router leaves the others. New subnets come first and old ones go last, so that a route always has the subnet of its next hop. An absent router first loses its routes and leaves its subnets, which stay.
+
+Fails:
+  With not_found when there is no such network or subnet. With precondition when the endpoint has an owner and the router lacks its tag, or when a floating IP needs the subnet that it would leave. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another. With openstack for anything else that the cloud refuses.
+
+Example:
+  openstack.router(os, name = "out", external_network = "public", subnets = ["web"])
+
+# openstack.security_group
+
+Keeps a security group and its rules as the course says, or absent.
+
+The list of rules is complete: rules that it does not have are removed, after the new ones are added. OpenStack gives a new group two rules that let everything out; they stay unless the list has a rule with the direction egress. A rule that lets traffic in must say from where: the whole internet is written 0.0.0.0/0, and ::/0 for IPv6. A rule for a group stands for two, for IPv4 and for IPv6. The group may name itself.
+
+Fails:
+  With invalid_argument when a rule is wrong: then nothing is made. With not_found when a rule names a group that is not there. With precondition when the endpoint has an owner and the group lacks its tag, or when a port uses the group to delete. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another group or rule.
+
+Example:
+  openstack.security_group(os, name = "web", rules = [
+      {"protocol": "tcp", "ports": "443", "remote": "0.0.0.0/0"},
+      {"protocol": "tcp", "ports": "22", "remote": "192.0.2.0/24"},
+      {"protocol": "any", "remote": "web"},
+  ])
+
+# openstack.port
+
+Keeps a port of a network as the course says, or absent.
+
+A port made before its server gives the server a fixed address, and stays when the server goes. The network is needed to make it, and never changes after that. The lists that the course gives are complete. The output has the first address.
+
+Fails:
+  With invalid_argument when an address is not one, or network is missing to make it. With not_found when there is no such network or security group. With precondition when it is on another network, or when the endpoint has an owner and the port lacks its tag. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another. With openstack for anything else that the cloud refuses, such as an address that is taken.
+
+Example:
+  vip = openstack.port(os, name = "vip", network = "web", addresses = ["10.0.0.50"], security_groups = ["web"])
+
+# openstack.floating_ip
+
+Keeps a floating IP, and what it leads to, as the course says, or absent.
+
+A floating IP has no name, so its description holds the one that the course gives. It leads to a port, or to the only port of a server. It keeps its address while it leads nowhere. The output has the address.
+
+Fails:
+  With invalid_argument when both port and server are given, or network is missing to make it. With not_found when there is no such network, port or server. With precondition when it is from another network, when the server has no port or more than one, or when the endpoint has an owner and the floating IP lacks its tag. With concurrent_modification when somebody else changed it meanwhile: run the course again. With quota when the project may not have another. With openstack for anything else that the cloud refuses, such as a port that no router leads to.
+
+Example:
+  www = openstack.floating_ip(os, name = "www", network = "public", port = "vip")
+  log.info(www.out.address)
+
+# openstack.key_pair
+
+Keeps a key pair for new servers, or absent.
+
+The public key is needed always: a key pair has no mark, so the key says which one the course means. The comment at its end does not count. OpenStack can also make the private key; this operation cannot, so that the private key never leaves its owner.
+
+Fails:
+  With invalid_argument when public_key is not a public key. With precondition when a key pair of this name holds another key. With quota when the user may not have another. With forbidden when the credential may not do this.
+
+Example:
+  openstack.key_pair(os, name = "ops", public_key = local.read(src = "ops.pub").out.content)

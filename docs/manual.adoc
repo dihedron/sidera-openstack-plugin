@@ -33,6 +33,8 @@ include::manual/21-endpoints.adoc[]
 
 include::manual/22-reading.adoc[]
 
+include::manual/23-networks.adoc[]
+
 include::manual/27-errors-and-limits.adoc[]
 
 include::manual/28-reference.adoc[]

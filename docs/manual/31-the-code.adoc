@@ -24,5 +24,9 @@ The plugin is a Go module of its own, `github.com/dihedron/sidera-openstack-plug
 * `internal/openstack/connect.go` holds the endpoint, a `*session`: the arguments, the sign-in at the first request, the project, the catalog and the end of the token. Every request goes through its `guard`, those that gophercloud makes for itself included.
 * `internal/openstack/request.go` finds the address of a service in the catalog, sends a request, sends it again when that is safe, and turns an error into one of the kinds.
 * `internal/openstack/objects.go` has the table of the kinds of object: where the API has each, and how its lists are written. `find`, `info` and `list` work from it for every kind alike.
+* `internal/openstack/ensure.go` keeps any object of Neutron: it finds the object, compares each field, and creates, changes or deletes it, with the marks. What belongs to an object and has requests of its own, the rules of a group and the subnets of a router, are its `parts`.
+* `internal/openstack/network.go` says for each kind what its arguments are in the API. `internal/openstack/rules.go` brings the rules of a course and those of Neutron to one spelling, to compare them. `internal/openstack/keypair.go` keeps key pairs, which are Nova's.
+
+One function says what an operation would change and, with `write`, changes it, so that a simulation and a run cannot disagree.
 
 The documentation of the operations is in `internal/openstack/docs/openstack.md`.

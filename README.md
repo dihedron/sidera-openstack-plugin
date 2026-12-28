@@ -8,7 +8,7 @@ The design is in sidera's repository: [sidera-openstack-plugin.md](https://githu
 
 ## Status
 
-In development: there is no release yet. What works today is the endpoint, `openstack.info`, `openstack.list` and `openstack.query`. Next come the operations that ensure networks, security groups, volumes, key pairs and servers, and the servers of a project as a source of the fleet. It needs sidera 0.19.0 or later.
+In development: there is no release yet. What works today is the endpoint; the operations that keep networks, subnets, routers, security groups, ports, floating IPs and key pairs; and `openstack.info`, `openstack.list` and `openstack.query`. Next come volumes and servers, and the servers of a project as a source of the fleet. It needs sidera 0.19.0 or later.
 
 ## Use
 
@@ -22,18 +22,26 @@ def main(ctx):
         auth_url = "https://keystone.example.org:5000/v3",
         credential_id = "2b85646eaeb2440c855329abd7563cf9",
         credential_secret = secret("env:OS_SECRET"),
-        region = "RegionOne",
+        region = "RegionOne", owner = "sidera-web",
     )
-    image = openstack.info(os, kind = "image", name = "debian-13")
-    if not image.out.exists:
-        fail("the cloud has no image debian-13")
+    openstack.network(os, name = "web")
+    openstack.subnet(os, name = "web", network = "web", cidr = "10.0.0.0/24")
+    openstack.router(os, name = "out", external_network = "public", subnets = ["web"])
+    openstack.security_group(os, name = "web", rules = [
+        {"protocol": "tcp", "ports": "443", "remote": "0.0.0.0/0"},
+        {"protocol": "any", "remote": "web"},
+    ])
+    www = openstack.floating_ip(os, name = "www", network = "public")
+
     down = openstack.list(os, kind = "server", filter = {"status": "SHUTOFF"})
-    return [server["name"] for server in json.decode(down.out.json)]
+    return www.out.address, [server["name"] for server in json.decode(down.out.json)]
 ```
 
 - **Sign-in:** an application credential, which belongs to one project and can expire, or `user`, `password` and `project`. The arguments are the only source: no `clouds.yaml` and no `OS_*` variables.
 - **The token** is made at the first operation, stays in memory, and is revoked at the end of the run.
 - **TLS** is required, for Keystone and for every address of its catalog; `ca_cert` is for a cloud with a CA of its own.
+- **Marks:** with `owner`, what the plugin makes gets a tag, and what lacks it is never changed or deleted.
+- **Creations** are never sent twice: when an answer is lost, the plugin finds what it made by the key of the call.
 - **Names or IDs:** two objects of one name are the error `ambiguous`, with their IDs.
 
 `sidera operation show openstack.list` lists the arguments of an operation.

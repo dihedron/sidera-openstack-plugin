@@ -27,7 +27,7 @@ type rootVolumeIn struct {
 
 type serverIn struct {
 	Name           string            `sidera:"name,required" doc:"the name of the server, or the ID of one that is there"`
-	State          string            `sidera:"state,enum=running|stopped|absent,default=running" doc:"running, stopped or absent"`
+	State          string            `sidera:"state,enum=running|stopped|off|paused|shelved|absent,default=running" doc:"running; stopped, after a shutdown; off, with the power cut; paused, in the memory of its host; shelved, stored as an image, with its host freed; or absent"`
 	Image          string            `sidera:"image" doc:"the image, by name or ID; needed to make the server, and only its creation sets it"`
 	Flavor         string            `sidera:"flavor" doc:"the flavor, by name or ID; needed to make the server, and only its creation sets it"`
 	Networks       []string          `sidera:"networks" doc:"the networks that it gets a new port on, by name or ID, in this order; only its creation sets them"`
@@ -149,7 +149,7 @@ func server(ctx sdk.Ctx, s *session, in serverIn, write bool) (sdk.Plan[serverOu
 		id = o.text("id")
 	}
 	if write && (made || o.text("status") == "BUILD") {
-		if o, err = s.serverIs(ctx, id, "ACTIVE", "SHUTOFF"); err != nil {
+		if o, err = s.serverIs(ctx, id, settled...); err != nil {
 			return p, within(what, err)
 		}
 	}
@@ -282,8 +282,8 @@ func (s *session) newServer(ctx context.Context, in serverIn, write bool) (map[s
 	if in.ServerGroup != "" {
 		body["os:scheduler_hints"] = map[string]any{"group": ref("server_group", "server_group", in.ServerGroup)}
 	}
-	if in.State == "stopped" {
-		diff += "+ state: stopped\n"
+	if in.State != "running" {
+		diff += "+ state: " + in.State + "\n"
 	}
 	return body, diff, err
 }
@@ -291,14 +291,14 @@ func (s *session) newServer(ctx context.Context, in serverIn, write bool) (map[s
 // broken is an error for a server in a state from which this plugin cannot
 // bring it to the one that the course asks.
 func broken(what string, o object) error {
-	switch st := o.text("status"); st {
-	case "ACTIVE", "SHUTOFF", "BUILD":
+	switch st := o.text("status"); {
+	case isSettled(st), st == "BUILD":
 		return nil
-	case "ERROR":
+	case st == "ERROR":
 		fault, _ := o["fault"].(map[string]any)
 		return sdk.Errorf("openstack", "%s (ID %s) is in the state ERROR: %s", what, o.text("id"), clean(object(fault).text("message")))
 	default:
-		return sdk.Errorf("precondition", "%s is in the state %s, and the plugin knows ACTIVE and SHUTOFF: somebody else is at work on it", what, st)
+		return sdk.Errorf("precondition", "%s is in the state %s, which the plugin does not know: somebody else is at work on it", what, st)
 	}
 }
 
@@ -379,23 +379,11 @@ func (s *session) serverSteps(ctx context.Context, in serverIn, o object, what s
 	if in.Metadata != nil {
 		due = append(due, s.metadataSteps(in.Metadata, o)...)
 	}
-	want, action := "ACTIVE", "os-start"
-	if in.State == "stopped" {
-		want, action = "SHUTOFF", "os-stop"
+	wake, rest, err := s.powerSteps(id, what, o.text("status"), in.State)
+	if err != nil {
+		return nil, err
 	}
-	if have := o.text("status"); have != want && have != "BUILD" {
-		due = append(due, step{
-			diff: "- status: " + have + "\n+ status: " + want + "\n",
-			do: func(ctx context.Context) error {
-				if _, err := s.action(ctx, kinds["server"], id, action, nil, nil); err != nil {
-					return err
-				}
-				_, err := s.serverIs(ctx, id, want)
-				return err
-			},
-		})
-	}
-	return due, nil
+	return slices.Concat(wake, due, rest), nil
 }
 
 // portSteps compares the ports of a server with the networks and the ports

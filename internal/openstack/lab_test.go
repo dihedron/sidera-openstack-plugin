@@ -283,6 +283,35 @@ func TestLabServer(t *testing.T) {
 	nothingLeft(t, s, "server", "volume")
 }
 
+// A server goes from every state to every other, and keeps its address.
+func TestLabPower(t *testing.T) {
+	t.Parallel()
+	const name = labOwner + "-power"
+	s := lab(t, owner(name))
+	sweep(t, func(ctx sdk.Ctx) []error {
+		return []error{
+			errOf(server(ctx, s, serverIn{Name: name, State: "absent"}, true)),
+			errOf(network(ctx, s, networkIn{Name: name, State: "absent"}, true)),
+		}
+	})
+	twice(t, s, network, networkIn{Name: name})
+	twice(t, s, subnet, subnetIn{Name: name, Network: name, CIDR: "10.77.9.0/24"})
+	in := serverIn{Name: name, State: "paused", Image: cirros, Flavor: "cirros256", Networks: []string{name}}
+	first := twice(t, s, server, in)
+	for _, st := range []string{"shelved", "running", "shelved", "stopped", "shelved", "off", "running", "paused", "off", "running", "paused", "running"} {
+		in.State = st
+		if out := twice(t, s, server, in); out.Address != first.Address || out.ID != first.ID {
+			t.Errorf("%s: %+v, was %+v", st, out, first)
+		}
+	}
+	in.State = "stopped"
+	twice(t, s, server, in)
+	in.State = "paused"
+	failsWith(t, errOf(server(ctx(t), s, in, true)), "precondition", "SHUTOFF")
+	twice(t, s, server, serverIn{Name: name, State: "absent"})
+	nothingLeft(t, s, "server")
+}
+
 // Volumes, and a server that starts from one.
 func TestLabVolume(t *testing.T) {
 	t.Parallel()

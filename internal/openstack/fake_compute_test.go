@@ -180,6 +180,21 @@ func (f *fake) writeSlow(w http.ResponseWriter, r *http.Request, k kind, o map[s
 	}
 }
 
+// powerActions are the actions that change whether a server runs: the states
+// from which Nova takes them, and what it shows during and after.
+var powerActions = map[string]struct {
+	from      []string
+	now, then string
+}{
+	"os-start": {[]string{"SHUTOFF"}, "SHUTOFF", "ACTIVE"},
+	"os-stop":  {[]string{"ACTIVE"}, "ACTIVE", "SHUTOFF"},
+	"reboot":   {[]string{"ACTIVE", "SHUTOFF", "PAUSED"}, "HARD_REBOOT", "ACTIVE"},
+	"pause":    {[]string{"ACTIVE"}, "ACTIVE", "PAUSED"},
+	"unpause":  {[]string{"PAUSED"}, "PAUSED", "ACTIVE"},
+	"shelve":   {[]string{"ACTIVE", "SHUTOFF", "PAUSED"}, "ACTIVE", "SHELVED_OFFLOADED"},
+	"unshelve": {[]string{"SHELVED", "SHELVED_OFFLOADED"}, "SHELVED_OFFLOADED", "ACTIVE"},
+}
+
 // act carries out an action on a server or a volume.
 func (f *fake) act(w http.ResponseWriter, r *http.Request, o, body map[string]any, bad func(string)) {
 	if in, ok := body["os-extend"].(map[string]any); ok {
@@ -190,11 +205,21 @@ func (f *fake) act(w http.ResponseWriter, r *http.Request, o, body map[string]an
 		o["size"] = in["new_size"]
 		f.goTo(o, "extending", o["status"].(string))
 	}
-	if _, ok := body["os-start"]; ok {
-		f.goTo(o, "SHUTOFF", "ACTIVE")
-	}
-	if _, ok := body["os-stop"]; ok {
-		f.goTo(o, "ACTIVE", "SHUTOFF")
+	for name, c := range powerActions {
+		if _, ok := body[name]; !ok {
+			continue
+		}
+		_, busy := o["_then"]
+		if have := o["status"].(string); busy && f.slow > 0 || !slices.Contains(c.from, have) {
+			bad("Cannot '" + name + "' instance while it is in " + have)
+			return
+		}
+		if in, ok := body[name].(map[string]any); name == "reboot" && (!ok || in["type"] != "HARD") {
+			bad("reboot: want the type HARD")
+			return
+		}
+		f.acts = append(f.acts, name)
+		f.goTo(o, c.now, c.then)
 	}
 	if in, ok := body["os-getConsoleOutput"].(map[string]any); ok {
 		out := f.console

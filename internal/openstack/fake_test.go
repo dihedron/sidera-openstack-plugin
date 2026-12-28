@@ -41,6 +41,7 @@ type fake struct {
 	pages   int                // the length of a page; 0 is no pages
 	replies map[string][]reply // by "GET /network/v2.0/networks": given first, in order
 	asked   []string           // the requests, but those to Keystone
+	acts    []string           // what was asked of servers that changes whether they run
 	ids     int                // of the objects made so far
 	slow    int                // how many looks at a server or a volume show it on its way
 	console string             // the log of every server

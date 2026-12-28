@@ -154,17 +154,20 @@ Example:
 
 # openstack.server
 
-Keeps a server running or stopped, as the course says, or absent.
+Keeps a server running, stopped, off, paused or shelved, as the course says, or absent.
+
+A stopped server had time to shut down: Nova asks its system, and cuts the power after a minute, or what the cloud has set, without saying so. off cuts the power at once, and what was only in memory is lost. Nova has no call for that which leaves a server down, so it is a hard reboot and then a stop: the system starts again, and its services may run for up to a minute before it is down. A paused server stays in the memory of its host, and does not run. A shelved one is shut down and stored as an image of the project, and its host is freed; its disks, volumes and addresses stay, but not an ephemeral or a swap disk. running brings it back from any of them. A server that is down is both stopped and off.
 
 A new server ends the operation when it is active or, with wait = "ssh_keys", when its host keys are known: cloud-init prints them on the console at the first start, and the plugin reads them there, through the API and over TLS, and keeps those of the kinds Ed25519 and ECDSA in the metadata. Only the call that makes the server reads them: later, whoever is root there can print any. The security groups, the volumes and the metadata can change later, and each list is complete. An absent server is waited for until it is gone; the volumes that the course gave, its ports and its floating IP stay.
 
 Fails:
-  With invalid_argument when image or flavor is missing to make it, or a key of the metadata is the plugin's. With not_found when something that it names is not there. With precondition when it has another image, flavor, network or port, when somebody paused, shelved or resized it, when ssh_keys is asked for a server that another call made without, or when the endpoint has an owner and the server lacks its mark. With quota when the project may not have so much. With timeout when it is not ready in time: it stays, and the next run finds it. With openstack when it ends in the state ERROR, with the reason that the cloud gives, or for anything else that the cloud refuses.
+  With invalid_argument when image or flavor is missing to make it, or a key of the metadata is the plugin's. With not_found when something that it names is not there. With precondition when it has another image, flavor, network or port, when it is paused by the course while it is down or shelved, when somebody rescued or resized it, when ssh_keys is asked for a server that another call made without, or when the endpoint has an owner and the server lacks its mark. With quota when the project may not have so much. With timeout when it is not ready in time: it stays, and the next run finds it. With openstack when it ends in the state ERROR, with the reason that the cloud gives, or for anything else that the cloud refuses.
 
 Example:
   web = openstack.server(os, name = "web-1", image = "debian-13", flavor = "m1.small",
       networks = ["web"], security_groups = ["web"], key_pair = "ops", wait = "ssh_keys")
   log.info(web.out.address, web.out.host_keys)
+  openstack.server(os, name = "web-1", state = "shelved", _timeout = "15m")
 
 # openstack.console
 

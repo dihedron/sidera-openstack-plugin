@@ -15,13 +15,33 @@ The operations wait until the volume or the server is as the course says, or is 
 
 === What a server can change
 
-The state (`running` or `stopped`), the security groups, the volumes and the metadata can change later. Each of these lists is complete when the course gives it: a volume that it leaves out is detached, though not the one that the server starts from.
+The state, the security groups, the volumes and the metadata can change later. Each of these lists is complete when the course gives it: a volume that it leaves out is detached, though not the one that the server starts from.
 
 The image, the flavor, the networks and the ports are set by the creation only. Another value fails with `precondition`, and says which argument it is. The course compares the name of the image that the server was made from: when an image is published again under the same name, the servers made from the old one are still right. The image of a server that starts from a volume is not compared, as Nova does not tell it.
 
 The key pair, the user data, the root volume, the zone and the server group count when the server is made. After that they are not compared.
 
 WARNING: Put no secret in `user_data`: every process of the server can read it from the metadata service, at any time. Make the server, then write the secret over SSH.
+
+=== States
+
+[cols="1,3,3"]
+|===
+|`state` |What the plugin does |What is kept
+
+|`running` |Starts the server, or resumes or unshelves it |
+|`stopped` |Asks the system to shut down. Nova cuts the power if it is not down in a minute, or in what the cloud or the image has set, and does not say so |All that was written, if the system went down in time
+|`off` |Cuts the power, with a hard reboot, and then stops the server |What had reached the disks: what was only in memory is lost, as when a host fails
+|`paused` |Freezes the server in the memory of its host |Everything, while the host is up
+|`shelved` |Shuts the server down, stores its root disk as an image, and frees its host |The disks, the volumes and the addresses; not the memory, nor an ephemeral or a swap disk
+|`absent` |Deletes the server, as if its power was cut |Its volumes and ports, as far as the course made them
+|===
+
+A server that is down is both `stopped` and `off`. A server that is paused or shelved runs again for a moment on its way to another state. `paused` for one that is down or shelved is refused with `precondition`, as it would have to be started for it.
+
+NOTE: Nova has no call that cuts the power and leaves the server down. After `off` has cut it, the system starts again, and does not hear the request to stop until it is up: its services may run for up to a minute. In a cluster, the member may join again in that time.
+
+An image that shelving makes belongs to the project: whoever may read the images of the project can read the root disk. It counts in the quota of images, and Nova deletes it when the server runs again. A large disk takes minutes to store: give the call a `_timeout`.
 
 === Ports and addresses
 

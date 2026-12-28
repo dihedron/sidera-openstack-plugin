@@ -68,6 +68,10 @@ func TestServersIdempotent(t *testing.T) {
 		`openstack.server(%s, name = "web-1", volumes = ["disk"], state = "stopped")`,
 		`openstack.server(%s, name = "web-1", metadata = {"sidera_user": "debian"}, state = "stopped")`,
 		`openstack.server(%s, name = "web-1", metadata = {}, volumes = [])`,
+		`openstack.server(%s, name = "web-1", state = "paused")`,
+		`openstack.server(%s, name = "web-1", state = "shelved")`,
+		`openstack.server(%s, name = "web-1", state = "off")`,
+		`openstack.server(%s, name = "web-1", state = "running", metadata = {"role": "db"})`,
 		`openstack.server(%s, name = "web-1", state = "absent")`,
 		`openstack.server(%s, name = "off", image = "alpine", flavor = "2", networks = ["db"], state = "stopped")`,
 		`openstack.server(%s, name = "off", state = "absent")`,
@@ -269,7 +273,7 @@ func TestServerRefused(t *testing.T) {
 		maps.Copy(o, more)
 		return o
 	}
-	f.add("compute/servers", obj("a", "mine", mark(nil)), obj("b", "other", mark(map[string]any{"metadata": map[string]any{}})), obj("c", "paused", mark(map[string]any{"status": "PAUSED"})),
+	f.add("compute/servers", obj("a", "mine", mark(nil)), obj("b", "other", mark(map[string]any{"metadata": map[string]any{}})), obj("c", "rescued", mark(map[string]any{"status": "RESCUE"})),
 		obj("d", "old", mark(map[string]any{"image": map[string]any{"id": "gone"}})))
 	f.add("volume/volumes",
 		obj("v1", "data", map[string]any{"status": "in-use", "size": 5, "volume_type": "lvm", "availability_zone": "nova", "metadata": map[string]any{metaOwner: "lab"}, "attachments": []any{map[string]any{"server_id": "a", "device": "/dev/vdb"}}}),
@@ -303,7 +307,7 @@ func TestServerRefused(t *testing.T) {
 		"another port":           {srv(serverIn{Name: "mine", Ports: []string{"vip"}}), "precondition", "ports"},
 		"without the mark":       {srv(serverIn{Name: "other", State: "stopped"}), "precondition", "owner lab"},
 		"delete without it":      {srv(serverIn{Name: "other", State: "absent"}), "precondition", "owner lab"},
-		"another state":          {srv(serverIn{Name: "paused"}), "precondition", "PAUSED"},
+		"another state":          {srv(serverIn{Name: "rescued"}), "precondition", "RESCUE"},
 		"no such volume, later":  {srv(serverIn{Name: "mine", Volumes: []string{"x"}}), "not_found", "no volume x"},
 		"no such group, later":   {srv(serverIn{Name: "mine", SecurityGroups: []string{"x"}}), "not_found", "no security group x"},
 		"no such network, later": {srv(serverIn{Name: "mine", Networks: []string{"x"}}), "not_found", "no network x"},

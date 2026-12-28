@@ -8,7 +8,7 @@ The design is in sidera's repository: [sidera-openstack-plugin.md](https://githu
 
 ## Status
 
-In development: there is no release yet. What works today is the endpoint; the operations that keep networks, subnets, routers, security groups, ports, floating IPs and key pairs; and `openstack.info`, `openstack.list` and `openstack.query`. Next come volumes and servers, and the servers of a project as a source of the fleet. It needs sidera 0.19.0 or later.
+In development: there is no release yet. What works today is the endpoint; the operations that keep networks, subnets, routers, security groups, ports, floating IPs, key pairs, volumes, server groups and servers; and `openstack.info`, `openstack.list`, `openstack.query` and `openstack.console`. Next come the servers of a project as a source of the fleet. It needs sidera 0.19.0 or later.
 
 ## Use
 
@@ -31,6 +31,9 @@ def main(ctx):
         {"protocol": "tcp", "ports": "443", "remote": "0.0.0.0/0"},
         {"protocol": "any", "remote": "web"},
     ])
+    web = openstack.server(os, name = "web-1", image = "debian-13", flavor = "m1.small",
+        networks = ["web"], security_groups = ["web"], key_pair = "ops", wait = "ssh_keys", _timeout = "10m")
+    log.info(web.out.address, web.out.host_keys)
     www = openstack.floating_ip(os, name = "www", network = "public")
 
     down = openstack.list(os, kind = "server", filter = {"status": "SHUTOFF"})
@@ -41,6 +44,7 @@ def main(ctx):
 - **The token** is made at the first operation, stays in memory, and is revoked at the end of the run.
 - **TLS** is required, for Keystone and for every address of its catalog; `ca_cert` is for a cloud with a CA of its own.
 - **Marks:** with `owner`, what the plugin makes gets a tag, and what lacks it is never changed or deleted.
+- **Host keys:** `wait = "ssh_keys"` reads those of a new server from its console, through the API, so that the first SSH connection is already checked.
 - **Creations** are never sent twice: when an answer is lost, the plugin finds what it made by the key of the call.
 - **Names or IDs:** two objects of one name are the error `ambiguous`, with their IDs.
 

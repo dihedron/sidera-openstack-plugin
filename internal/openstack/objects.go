@@ -57,6 +57,7 @@ type kind struct {
 	id      string // the field that is the ID; default id
 	name    string // the field that is the name; default name
 	byName  bool   // ?name= gives the objects with exactly that name
+	match   bool   // ?name= gives the objects whose name matches a regular expression
 	shared  bool   // a project uses those of others: the lookup sees them all
 }
 
@@ -69,7 +70,7 @@ var kinds = map[string]kind{
 	"floating_ip":    {service: "network", path: "floatingips", many: "floatingips", one: "floatingip", name: "description"},
 	"key_pair":       {service: "compute", path: "os-keypairs", many: "keypairs", one: "keypair", id: "name"},
 	"server_group":   {service: "compute", path: "os-server-groups", many: "server_groups", one: "server_group"},
-	"server":         {service: "compute", path: "servers", list: "servers/detail", many: "servers", one: "server"},
+	"server":         {service: "compute", path: "servers", list: "servers/detail", many: "servers", one: "server", match: true},
 	"flavor":         {service: "compute", path: "flavors", list: "flavors/detail", many: "flavors", one: "flavor", shared: true},
 	"volume":         {service: "volume", path: "volumes", list: "volumes/detail", many: "volumes", one: "volume", byName: true},
 	"image":          {service: "image", path: "images", many: "images", byName: true, shared: true},
@@ -87,6 +88,18 @@ func (k kind) nameOf(o object) string {
 		return o.text(k.name)
 	}
 	return o.text("name")
+}
+
+// named is the query that asks for the objects with a name, as far as the
+// service can choose them; the caller still compares the names.
+func (k kind) named(name string) url.Values {
+	switch {
+	case k.byName:
+		return url.Values{"name": {name}}
+	case k.match:
+		return url.Values{"name": {"^" + regexp.QuoteMeta(name) + "$"}}
+	}
+	return nil
 }
 
 // uuid is what an ID looks like; those of flavors may be anything, and find
@@ -112,11 +125,7 @@ func (s *session) search(ctx context.Context, k kind, name, ref string) (object,
 			return o, err
 		}
 	}
-	var q url.Values
-	if k.byName {
-		q = url.Values{"name": {ref}}
-	}
-	all, err := s.all(ctx, k, q)
+	all, err := s.all(ctx, k, k.named(ref))
 	if err != nil {
 		return nil, err
 	}
@@ -310,8 +319,8 @@ func list(ctx sdk.Ctx, s *session, in listIn) (listOut, error) {
 	}
 	k := kinds[in.Kind]
 	var q url.Values
-	if name, ok := in.Filter["name"]; ok && k.byName {
-		q = url.Values{"name": {name}}
+	if name, ok := in.Filter["name"]; ok {
+		q = k.named(name)
 	}
 	all, err := s.all(ctx, k, q)
 	if err != nil {

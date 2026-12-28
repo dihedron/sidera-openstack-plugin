@@ -1,3 +1,5 @@
 # They run on the hosts, where sh refuses CRLF.
 *.sh text eol=lf
 *.md text eol=lf
+# the tests compare these files byte for byte, on Windows too
+**/testdata/** text eol=lf

@@ -1,0 +1,50 @@
+== Volumes and servers
+
+[source,python]
+----
+openstack.server_group(os, name = "db", policy = "anti-affinity")
+openstack.volume(os, name = "db-1-data", size = 20)
+db = openstack.server(os, name = "db-1", image = "debian-13", flavor = "m1.small",
+    networks = ["web"], security_groups = ["web"], key_pair = "ops", server_group = "db",
+    volumes = ["db-1-data"], metadata = {"sidera_user": "debian"}, wait = "ssh_keys",
+    _timeout = "10m")
+log.info(db.out.address, db.out.host_keys)
+----
+
+The operations wait until the volume or the server is as the course says, or is gone. A server that boots takes minutes: give the call a `_timeout`. When the time is over, the server stays, and the next run finds it.
+
+=== What a server can change
+
+The state (`running` or `stopped`), the security groups, the volumes and the metadata can change later. Each of these lists is complete when the course gives it: a volume that it leaves out is detached, though not the one that the server starts from.
+
+The image, the flavor, the networks and the ports are set by the creation only. Another value fails with `precondition`, and says which argument it is. The course compares the name of the image that the server was made from: when an image is published again under the same name, the servers made from the old one are still right. The image of a server that starts from a volume is not compared, as Nova does not tell it.
+
+The key pair, the user data, the root volume, the zone and the server group count when the server is made. After that they are not compared.
+
+=== Ports and addresses
+
+`networks` gives the server a new port on each network, which goes with the server. `ports` gives it ports that the course made with `openstack.port`, for a fixed address or for security groups of their own; they stay when the server is deleted. A server with neither gets what the cloud decides, usually the only network of the project.
+
+`address` in the result is the first floating IP, else the first fixed address, IPv4 before IPv6; `addresses` has all of them by network.
+
+=== Volumes
+
+A volume can grow, also while a server uses it; it never shrinks. The file system on it does not grow by itself. A server starts from the disk of its flavor, or, with `root_volume = {"size": 20}`, from a volume, which is deleted with the server unless it has `"keep": True`.
+
+=== Host keys
+
+SSH needs the host key of a new server before the first connection, from a way that nobody on the network can change. With `wait = "ssh_keys"` the plugin reads it from the console of the server, through the API and over TLS: cloud-init prints the keys there at the first start. It keeps those of the kinds Ed25519 and ECDSA in the metadata of the server, `sidera_host_key_ed25519` and `sidera_host_key_ecdsa`.
+
+Only the call that makes the server reads them, and only the first ones that the console shows. Later, whoever is root on the server can print any key. For a server that was made without `wait = "ssh_keys"`, the call fails with `precondition`.
+
+The image must run cloud-init and have a serial console. With an image that does not, leave `wait` out, and supply the keys in another way, such as the user data.
+
+=== Marks
+
+With `owner`, a server and a volume get `sidera_owner` in their metadata with the creation, and what lacks it is never changed or deleted. `sidera_key` names the call that made them: a run that was cut short finds its server again, and never makes a second one.
+
+A server group has no mark. It is deleted only when no server is in it.
+
+=== When a server does not start
+
+A server that goes to the state `ERROR` ends the operation at once, with the reason that Nova gives, and stays there to be looked at. `state = "absent"` deletes it. `openstack.console` gives the end of its console. Some images print there the password that they give to a user, and the output of an operation goes into the logbook: ask for few lines.

@@ -124,10 +124,11 @@ func (s *session) owns(what string, o object) error {
 	if s.in.Owner == "" {
 		return nil
 	}
-	if tags, _ := o["tags"].([]any); slices.Contains(tags, any(ownerTag+s.in.Owner)) {
+	tags, _ := o["tags"].([]any)
+	if slices.Contains(tags, any(ownerTag+s.in.Owner)) || o.metadata()[metaOwner] == s.in.Owner {
 		return nil
 	}
-	return sdk.Errorf("precondition", "%s lacks the tag %s%s: the course does not own it, so it neither changes nor deletes it", what, ownerTag, s.in.Owner)
+	return sdk.Errorf("precondition", "%s lacks the mark of the owner %s: the course does not own it, so it neither changes nor deletes it", what, s.in.Owner)
 }
 
 // change brings an object that is there to what w asks.
@@ -274,11 +275,7 @@ func (s *session) create(ctx context.Context, k kind, w want, key string, body m
 // called gives the object that the call with this key has made and not
 // finished, and nil if there is none.
 func (s *session) called(ctx context.Context, k kind, w want, key string) (object, error) {
-	var q url.Values
-	if k.byName {
-		q = url.Values{"name": {w.name}}
-	}
-	all, err := s.all(ctx, k, q)
+	all, err := s.all(ctx, k, k.named(w.name))
 	if err != nil {
 		return nil, err
 	}

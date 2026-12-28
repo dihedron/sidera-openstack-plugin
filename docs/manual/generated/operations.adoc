@@ -64,6 +64,45 @@ a name, such as sidera-web, that marks what the plugin creates; what lacks the m
 how long one request may take; waiting for a server has the deadline of the operation instead (default "60s")
 |===
 
+=== openstack.console
+
+Reads the end of the console's log of a server, to see why it does not start.
+
+_api, reads._
+
+Some images print there the password that they give to a user, and the output of an operation goes into the logbook: ask for few lines.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `server`
+| `string` +
+the server, by name or ID (required)
+
+| `lines`
+| `int` +
+how many lines from the end (default 50)
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `text`
+| `string` +
+the end of the log
+|===
+
+*Fails* with not_found when there is no such server. With precondition when it has no console yet. With forbidden when the credential may not do this. With openstack for anything else that the cloud refuses.
+
+[source,python]
+----
+log.info(openstack.console(os, server = "web-1", lines = 20).out.text)
+----
+
 === openstack.floating_ip
 
 Keeps a floating IP, and what it leads to, as the course says, or absent.
@@ -601,6 +640,174 @@ openstack.security_group(os, name = "web", rules = [
 ])
 ----
 
+=== openstack.server
+
+Keeps a server running or stopped, as the course says, or absent.
+
+_api, ensures._
+
+A new server ends the operation when it is active or, with wait = "ssh_keys", when its host keys are known: cloud-init prints them on the console at the first start, and the plugin reads them there, through the API and over TLS, and keeps those of the kinds Ed25519 and ECDSA in the metadata. Only the call that makes the server reads them: later, whoever is root there can print any. The security groups, the volumes and the metadata can change later, and each list is complete. An absent server is waited for until it is gone; the volumes that the course gave, its ports and its floating IP stay.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the server, or the ID of one that is there (required)
+
+| `state`
+| `enum{running, stopped, absent}` +
+running, stopped or absent (default "running")
+
+| `image`
+| `optional[string]` +
+the image, by name or ID; needed to make the server, and only its creation sets it
+
+| `flavor`
+| `optional[string]` +
+the flavor, by name or ID; needed to make the server, and only its creation sets it
+
+| `networks`
+| `optional[list[string]]` +
+the networks that it gets a new port on, by name or ID, in this order; only its creation sets them
+
+| `ports`
+| `optional[list[string]]` +
+ports made before that it takes, by name or ID, after networks; only its creation sets them
+
+| `security_groups`
+| `optional[list[string]]` +
+the security groups of its ports, by name or ID: all of them; those in ports keep their own; unset keeps those there are, and a new server gets the group default
+
+| `key_pair`
+| `optional[string]` +
+the key pair that the image lets in; counts only at its creation
+
+| `volumes`
+| `optional[list[string]]` +
+the volumes attached to it, by name or ID: all of them, but the one it starts from; unset keeps those there are
+
+| `user_data`
+| `optional[string]` +
+what cloud-init reads at the first start; no secret goes here, as every process of the server can read it at any time; counts only at its creation
+
+| `metadata`
+| `optional[map[string, string]]` +
+its metadata: all of it, but the keys of the plugin; unset keeps what there is
+
+| `root_volume`
+| `optional[record{size: int, type: string, keep: bool}]` +
+start from a new volume with the image on it, such as {"size": 20}; counts only at its creation
+
+| `zone`
+| `optional[string]` +
+the availability zone; counts only at its creation
+
+| `server_group`
+| `optional[string]` +
+the server group, by name or ID; counts only at its creation
+
+| `wait`
+| `enum{active, ssh_keys}` +
+when a new server is ready: active, or ssh_keys, once its host keys are known (default "active")
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the server is there
+
+| `id`
+| `string` +
+its ID (known after apply)
+
+| `address`
+| `string` +
+its first floating IP, else its first fixed address, IPv4 before IPv6 (known after apply)
+
+| `addresses`
+| `map[string, list[string]]` +
+its addresses by network (known after apply)
+
+| `host_keys`
+| `string` +
+its public host keys, one a line, once wait = "ssh_keys" has read them (known after apply)
+
+| `json`
+| `string` +
+the server as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when image or flavor is missing to make it, or a key of the metadata is the plugin's. With not_found when something that it names is not there. With precondition when it has another image, flavor, network or port, when somebody paused, shelved or resized it, when ssh_keys is asked for a server that another call made without, or when the endpoint has an owner and the server lacks its mark. With quota when the project may not have so much. With timeout when it is not ready in time: it stays, and the next run finds it. With openstack when it ends in the state ERROR, with the reason that the cloud gives, or for anything else that the cloud refuses.
+
+[source,python]
+----
+web = openstack.server(os, name = "web-1", image = "debian-13", flavor = "m1.small",
+    networks = ["web"], security_groups = ["web"], key_pair = "ops", wait = "ssh_keys")
+log.info(web.out.address, web.out.host_keys)
+----
+
+=== openstack.server_group
+
+Keeps a server group, which says how the cloud spreads servers over its hosts, or absent.
+
+_api, ensures._
+
+The policy is needed to make it, and never changes after that. A server joins the group when it is made. A server group has no mark of its owner: it is deleted only when no server is in it.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the server group, or the ID of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `policy`
+| `optional[enum{affinity, anti-affinity, soft-affinity, soft-anti-affinity}]` +
+affinity keeps its servers on one host, anti-affinity on different ones, and soft- as far as possible; needed to make it, and only its creation sets it
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when policy is missing to make it. With precondition when it has another policy, or when a server is in the group to delete. With quota when the project may not have another. With openstack for anything else that the cloud refuses.
+
+[source,python]
+----
+openstack.server_group(os, name = "db", policy = "anti-affinity")
+----
+
 === openstack.subnet
 
 Keeps a subnet of a network as the course says, or absent.
@@ -682,4 +889,75 @@ the object as OpenStack gives it, for json.decode (known after apply)
 [source,python]
 ----
 openstack.subnet(os, name = "web", network = "web", cidr = "10.0.0.0/24", dns = ["192.0.2.53"], pools = ["10.0.0.100-10.0.0.199"])
+----
+
+=== openstack.volume
+
+Keeps a volume as the course says, or absent.
+
+_api, ensures._
+
+It ends when the volume can be used, or is gone. The size can grow, also while a server uses the volume; the file system on it does not grow by itself. A volume made from an image keeps the name that the image had.
+
+.Arguments
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `name`
+| `string` +
+the name of the volume, or the ID of one that is there (required)
+
+| `state`
+| `enum{present, absent}` +
+present or absent (default "present")
+
+| `description`
+| `optional[string]` +
+the description; unset keeps the one there is
+
+| `size`
+| `optional[int]` +
+the size in GiB; needed to make the volume; it can grow, also while a server uses it, and never shrinks
+
+| `type`
+| `optional[string]` +
+the type of volume that the cloud offers, by name; only the creation sets it
+
+| `image`
+| `optional[string]` +
+the image to fill it with, by name or ID; only the creation sets it
+
+| `zone`
+| `optional[string]` +
+the availability zone; only the creation sets it
+|===
+
+.Output
+[cols="1,3"]
+|===
+| Name | Type and meaning
+
+| `exists`
+| `bool` +
+the object is there
+
+| `id`
+| `string` +
+its ID; for a key_pair its name (known after apply)
+
+| `address`
+| `string` +
+the address of a floating_ip, or the first one of a port; empty for the other kinds (known after apply)
+
+| `json`
+| `string` +
+the object as OpenStack gives it, for json.decode (known after apply)
+|===
+
+*Fails* with invalid_argument when size is missing to make it. With not_found when there is no such image. With precondition when the course asks for less than its size, for another type, image or zone, or to delete it while a server uses it, or when the endpoint has an owner and the volume lacks its mark. With quota when the project may not have another, or so much. With timeout when the volume is not ready in time. With openstack when it ends in an error, or for anything else that the cloud refuses.
+
+[source,python]
+----
+openstack.volume(os, name = "web-1-data", size = 20)
 ----

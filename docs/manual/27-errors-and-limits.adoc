@@ -9,7 +9,7 @@ A failed operation has a kind, which sidera shows with its message and keeps in 
 | Kind | Meaning, and what to do
 
 | `invalid_argument`
-| The call is wrong: two ways to sign in or none, an address without TLS, a region that the catalog does not have, a path that leaves the service, a filter on a field that does not exist, a range, an address, a rule or a public key that is not one, or an object to make without what its creation needs. Fix the course.
+| The call is wrong: two ways to sign in or none, an address without TLS, a region that the catalog does not have, a path that leaves the service, a filter on a field that does not exist, a range, an address, a rule or a public key that is not one, a server of the fleet with metadata that does not parse, or an object to make without what its creation needs. Fix the course.
 
 | `endpoint_unreachable`
 | Nobody answers at the address, no Keystone of version 3 is there, or the certificate is not trusted: give the CA as `ca_cert`.
@@ -21,7 +21,7 @@ A failed operation has a kind, which sidera shows with its message and keeps in 
 | The cloud does not have the service, or an object that the call names is not there, such as the network of a subnet. `openstack.info` and `openstack.query` never fail so for an object: they give `exists = False`.
 
 | `ambiguous`
-| Two objects have the name. Use the ID, or rename one of them.
+| Two objects have the name, or two servers of the fleet. Use the ID, or rename one of them.
 
 | `quota`
 | The quota of the project is used up; the message of the cloud names the resource.

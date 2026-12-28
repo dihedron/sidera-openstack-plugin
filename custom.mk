@@ -49,6 +49,10 @@ LAB ?= ../sidera-module-library/lab/.state/devstack/secrets/devstack
 lab: ## run the operations against the OpenStack that LAB describes (default: the DevStack of the module library)
 	@LAB="$(abspath $(LAB))" go test -count=1 -tags lab -v -run '^TestLab' ./internal/openstack
 
+.PHONY: lab-course
+lab-course: ## run a course of sidera that makes a server on that DevStack and logs in to it over SSH
+	@test/lab/run.sh "$(abspath $(LAB)/../..)"
+
 .PHONY: clean
 clean: ## clean the binary directory
 	@rm -rf dist build coverage.txt

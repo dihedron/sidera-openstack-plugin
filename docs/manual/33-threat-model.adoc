@@ -44,12 +44,16 @@ The operator and the course trust the plugin. The plugin trusts the cloud as far
 | Its host keys come from its console, through the API over TLS, and only at its creation
 | Whoever can write the metadata or the console of the server: the cloud, and anyone with access to the project. Something in the image that prints first
 
+| Metadata sends a course to another address or user
+| `sidera fleet show` shows each host; `become` is not taken from metadata; host keys are checked; `owner` and `select` limit the servers
+| Whoever can write metadata can add a server to a group, and gets what the course sends there
+
 | The console tells a password
 | Nobody reads the console for a course that does not ask; `lines` limits what it gets
 | What a course asks for goes into the logbook
 
 | A cloud sends huge, endless or malformed answers
-| At most 32 MiB for an answer and 1000 pages for a list; the readers of errors and of consoles are fuzzed, and what it gives is one short line without control characters
+| At most 32 MiB for an answer and 1000 pages for a list; the readers of errors and of consoles, and the metadata of the fleet, are fuzzed, and what it gives is one short line without control characters
 | The limits of Go's JSON decoder
 
 | A cloud that is down holds a run

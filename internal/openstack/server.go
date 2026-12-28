@@ -1,6 +1,7 @@
 package openstack
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -56,27 +57,43 @@ func serverOf(o object) (serverOut, error) {
 	plain, err := kinds["server"].out(o)
 	out := serverOut{Exists: plain.Exists, ID: plain.ID, JSON: plain.JSON, Addresses: map[string][]string{}}
 	nets, _ := o["addresses"].(map[string]any)
-	best := 0
-	for _, net := range slices.Sorted(maps.Keys(nets)) {
+	for net := range nets {
 		for _, a := range object(nets).objects(net) {
-			addr := a.text("addr")
-			out.Addresses[net] = append(out.Addresses[net], addr)
-			ip, err := netip.ParseAddr(addr)
-			if err != nil {
-				continue
-			}
-			rank := 1
-			if ip.Is4() {
-				rank++
-			}
-			if a.text("OS-EXT-IPS:type") == "floating" {
-				rank += 2
-			}
-			if rank > best {
-				best, out.Address = rank, addr
+			out.Addresses[net] = append(out.Addresses[net], a.text("addr"))
+		}
+	}
+	out.Address = cmp.Or(o.address("floating", ""), o.address("fixed", ""))
+	out.HostKeys = o.hostKeys()
+	return out, err
+}
+
+// address is the first address of a server that is floating or fixed, on a
+// network or, for "", on any: IPv4 before IPv6, and in the order of the names
+// of the networks. It is "" if there is none.
+func (o object) address(typ, network string) string {
+	nets, _ := o["addresses"].(map[string]any)
+	v6 := ""
+	for _, net := range slices.Sorted(maps.Keys(nets)) {
+		if network != "" && net != network {
+			continue
+		}
+		for _, a := range object(nets).objects(net) {
+			ip, err := netip.ParseAddr(a.text("addr"))
+			switch {
+			case err != nil || a.text("OS-EXT-IPS:type") != typ:
+			case ip.Is4():
+				return a.text("addr")
+			case v6 == "":
+				v6 = a.text("addr")
 			}
 		}
 	}
+	return v6
+}
+
+// hostKeys are the public host keys that the plugin keeps in the metadata of
+// a server, one a line.
+func (o object) hostKeys() string {
 	var keys []string
 	meta := o.metadata()
 	for _, k := range slices.Sorted(maps.Keys(meta)) {
@@ -84,8 +101,7 @@ func serverOf(o object) (serverOut, error) {
 			keys = append(keys, meta[k])
 		}
 	}
-	out.HostKeys = strings.Join(keys, "\n")
-	return out, err
+	return strings.Join(keys, "\n")
 }
 
 func server(ctx sdk.Ctx, s *session, in serverIn, write bool) (sdk.Plan[serverOut], error) {
@@ -562,6 +578,6 @@ func (s *session) removeServer(ctx context.Context, o object, what string, write
 		if left.text("status") == "ERROR" && o.text("status") != "ERROR" {
 			return false, broken("the server", left)
 		}
-		return left == nil || left.text("status") == "DELETED", err
+		return left == nil || left.gone(), err
 	}))
 }

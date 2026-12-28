@@ -121,6 +121,9 @@ func (s *session) search(ctx context.Context, k kind, name, ref string) (object,
 	}
 	if uuid.MatchString(ref) || k.id == "name" {
 		o, err := s.read(ctx, k, ref)
+		if o.gone() {
+			return nil, err
+		}
 		if err != nil || o != nil || k.id == "name" {
 			return o, err
 		}
@@ -132,7 +135,7 @@ func (s *session) search(ctx context.Context, k kind, name, ref string) (object,
 	var found []object
 	for _, o := range all {
 		switch {
-		case !k.shared && !s.own(o):
+		case !k.shared && !s.own(o), o.gone():
 		case k.idOf(o) == ref:
 			return o, nil // an ID wins over the same text as a name
 		case k.nameOf(o) == ref, o.text("floating_ip_address") == ref:
@@ -162,6 +165,13 @@ func (s *session) own(o object) bool {
 		}
 	}
 	return true
+}
+
+// gone says whether a server is deleted although Nova still shows it: for a
+// moment after the deletion, or for days where the cloud keeps deleted servers
+// to restore them.
+func (o object) gone() bool {
+	return o.text("status") == "DELETED" || o.text("status") == "SOFT_DELETED"
 }
 
 // title is a kind as a person writes it.
@@ -251,6 +261,13 @@ func (k kind) page(page map[string]json.RawMessage) ([]object, url.Values, error
 				next = l.Href
 			}
 		}
+	}
+	if raw := page["links"]; raw != nil { // Designate
+		var links struct{ Next string }
+		if err := decode(raw, &links); err != nil {
+			return nil, nil, fmt.Errorf("links: %w", err)
+		}
+		next = links.Next
 	}
 	if next == "" {
 		return items, nil, nil

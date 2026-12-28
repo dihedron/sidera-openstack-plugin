@@ -167,6 +167,9 @@ func (f *fake) identity(w http.ResponseWriter, r *http.Request) {
 
 // collection answers for the objects of a service.
 func (f *fake) collection(w http.ResponseWriter, r *http.Request, service, rest string) {
+	if f.other(w, r, service, rest) {
+		return
+	}
 	if r.Method != http.MethodGet {
 		f.write(w, r, service, rest)
 		return

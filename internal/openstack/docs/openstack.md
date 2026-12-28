@@ -177,3 +177,16 @@ Fails:
 
 Example:
   log.info(openstack.console(os, server = "web-1", lines = 20).out.text)
+
+# openstack.object
+
+Keeps an object of a kind that has no operation of its own, such as a DNS zone or a load balancer.
+
+It works with any collection that follows the common pattern of OpenStack: a list that takes ?name=, a creation by POST, a change by PUT or PATCH, and a deletion by DELETE. The answer of the list has the objects under the last word of path, with _ for -. Only the fields of body are compared, and a list in any order. The operation does not wait for an object that the service still works on: use retry around openstack.query for that.
+
+Fails:
+  With invalid_argument when path is not a collection under the address of the service, or a body is not a JSON object or has a name. With not_found when the cloud has no such service or collection. With precondition when the object is in use or still being changed, or when the endpoint has an owner and the object has neither the tag sidera:OWNER nor the metadata sidera_owner: give it with create_body. With quota when the project may not have another. With openstack when the answer has not the expected form, or for anything else that the cloud refuses.
+
+Example:
+  openstack.object(os, service = "dns", path = "v2/zones", name = "example.org.", update = "PATCH",
+      body = json.encode({"email": "ops@example.org", "ttl": 3600}))

@@ -274,18 +274,11 @@ func serverGroup(ctx sdk.Ctx, s *session, in serverGroupIn, write bool) (sdk.Pla
 		return p, nil
 	}
 	_, err = s.do(ctx, http.MethodPost, k.service, k.path, map[string]any{k.one: map[string]any{"name": in.Name, "policies": []string{in.Policy}}}, nil)
-	// there was none of this name just before: one that is there now is this one,
-	// whether or not the answer came
-	if made, lost := s.find(ctx, "server_group", in.Name); lost == nil && made != nil {
-		p.Out, err = k.out(made)
-		return p, err
-	} else if err == nil {
-		err = lost
+	if o, err = s.born(ctx, k, in.Name, err); err != nil {
+		return p, within("create "+what, err)
 	}
-	if err == nil {
-		err = sdk.Errorf("concurrent_modification", "somebody deleted it meanwhile")
-	}
-	return p, within("create "+what, err)
+	p.Out, err = k.out(o)
+	return p, err
 }
 
 // merged is a with the keys of b.

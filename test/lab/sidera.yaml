@@ -1,0 +1,9 @@
+# The project of the lab; run.sh fills in the address and the credential.
+sources:
+  openstack:
+    auth_url: AUTH_URL
+    credential_id: CREDENTIAL_ID
+    credential_secret: file:secrets/credential.secret
+    ca_cert: file:secrets/ca.crt
+    owner: sidera-plugin-lab-ssh
+    address: floating

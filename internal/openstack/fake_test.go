@@ -42,6 +42,9 @@ type fake struct {
 	replies map[string][]reply // by "GET /network/v2.0/networks": given first, in order
 	asked   []string           // the requests, but those to Keystone
 	ids     int                // of the objects made so far
+	slow    int                // how many looks at a server or a volume show it on its way
+	console string             // the log of every server
+	fault   string             // new servers and volumes end in an error, which says this
 	signed  int                // how many times somebody signed in
 	valid   map[string]bool    // the tokens
 	revoked []string
@@ -168,6 +171,23 @@ func (f *fake) collection(w http.ResponseWriter, r *http.Request, service, rest 
 		f.write(w, r, service, rest)
 		return
 	}
+	if id, ok := strings.CutSuffix(strings.TrimPrefix(rest, "servers/"), "/os-volume_attachments"); ok {
+		attached := []any{}
+		for _, v := range f.objects["volume/volumes"] {
+			for _, a := range object(v).objects("attachments") {
+				if a.text("server_id") == id {
+					attached = append(attached, map[string]any{"volumeId": v["id"], "device": a["device"]})
+				}
+			}
+		}
+		answerWith(w, http.StatusOK, map[string]any{"volumeAttachments": attached})
+		return
+	}
+	if strings.HasPrefix(rest, "os-server-groups") && r.Header.Get("X-OpenStack-Nova-API-Version") != "2.15" {
+		answerWith(w, http.StatusBadRequest, map[string]any{"badRequest": map[string]any{"message": "'soft-anti-affinity' is not one of ['affinity', 'anti-affinity']"}})
+		return
+	}
+	f.settle(service, rest)
 	for name, k := range kinds {
 		if k.service != service {
 			continue
@@ -197,7 +217,8 @@ func (f *fake) collection(w http.ResponseWriter, r *http.Request, service, rest 
 func (f *fake) many(w http.ResponseWriter, r *http.Request, k kind, service string) {
 	q := r.URL.Query()
 	all := slices.Clone(f.objects[service+"/"+k.path])
-	if n := q.Get("name"); n != "" && k.byName {
+	if n := q.Get("name"); n != "" && (k.byName || k.match) {
+		n = strings.Trim(strings.ReplaceAll(n, `\`, ""), "^$")
 		all = slices.DeleteFunc(all, func(o map[string]any) bool { return o["name"] != n })
 	}
 	if d := q.Get("device_id"); d != "" {

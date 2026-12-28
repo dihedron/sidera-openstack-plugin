@@ -19,6 +19,15 @@
 | The key of the call goes into the description, and the tag comes after
 | Neutron takes no tag with a creation. With the key in the first request, there is no moment in which an object exists and nobody can tell which call made it.
 
+| Host keys come from the console, at the creation only
+| The API is the one way to a new server that is already trusted. Trusting the first key that the network shows would give a false server the first connection, and a console read later may hold what anybody on the server printed.
+
+| Host keys are kept in the metadata of the server
+| They are then at hand in every later run, on any controller. A server cannot change its own metadata without a credential of the project.
+
+| Networks and ports of a server are two lists
+| An argument has one type, and a list cannot hold both names and records.
+
 | A simulation goes on when an object is not there yet
 | A course that builds from nothing refers to what its earlier calls would have made: the name stands for the ID.
 

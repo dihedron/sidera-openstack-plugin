@@ -31,7 +31,7 @@ func TestMarks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reads := map[string]bool{"info": true, "list": true, "query": true}
+	reads := map[string]bool{"info": true, "list": true, "query": true, "console": true}
 	for _, o := range m.GetOperations() {
 		if o.GetKind() == pluginv1.OperationKind_OPERATION_KIND_CONNECT {
 			continue

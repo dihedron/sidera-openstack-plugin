@@ -38,6 +38,10 @@ func Plugin() *sdk.Plugin {
 				keep("port", port),
 				keep("floating_ip", floatingIP),
 				keep("key_pair", keyPair),
+				keep("volume", volume),
+				keep("server_group", serverGroup),
+				keep("server", server),
+				reader("console", console),
 			},
 		}},
 	}

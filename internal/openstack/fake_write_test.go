@@ -27,6 +27,9 @@ func (f *fake) write(w http.ResponseWriter, r *http.Request, service, rest strin
 		at := service + "/" + k.path
 		if r.Method == http.MethodPost && len(parts) == 1 {
 			in, _ := body[k.one].(map[string]any)
+			if hints, ok := body["os:scheduler_hints"].(map[string]any); ok {
+				in["group"] = hints["group"]
+			}
 			f.create(w, k, at, in)
 			return
 		}
@@ -36,6 +39,10 @@ func (f *fake) write(w http.ResponseWriter, r *http.Request, service, rest strin
 			return
 		}
 		o := f.objects[at][i]
+		if service != "network" && k.path != "os-keypairs" && k.path != "os-server-groups" {
+			f.writeSlow(w, r, k, o, parts, body)
+			return
+		}
 		switch {
 		case r.Method == http.MethodDelete:
 			f.delete(w, k, at, i)
@@ -77,6 +84,16 @@ func (f *fake) create(w http.ResponseWriter, k kind, at string, in map[string]an
 	}
 	if _, ok := in["routes"]; ok {
 		refuse(w, http.StatusBadRequest, "HTTPBadRequest", "Attribute 'routes' not allowed in POST")
+		return
+	}
+	switch k.path {
+	case "servers", "volumes":
+		f.createSlow(w, k, at, in)
+		return
+	case "os-server-groups":
+		in["id"], in["members"] = f.next(), []any{}
+		f.add(at, in)
+		answerWith(w, http.StatusOK, map[string]any{k.one: in})
 		return
 	}
 	id := f.next()

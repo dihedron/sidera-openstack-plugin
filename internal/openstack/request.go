@@ -97,6 +97,11 @@ func (s *session) do(ctx context.Context, method, service, path string, body any
 	if err != nil {
 		return answer{}, err
 	}
+	if service == "compute" && header == nil && strings.HasPrefix(path, "os-server-groups") {
+		// older versions of the API do not know the soft policies, and refuse
+		// even to list the groups when one has such a policy
+		header = map[string]string{"X-OpenStack-Nova-API-Version": "2.15"}
+	}
 	what := method + " " + service + " /" + path
 	resp, err := c.Request(ctx, method, at+"/"+path, &gophercloud.RequestOpts{
 		JSONBody:         body,

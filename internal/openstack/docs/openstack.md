@@ -127,3 +127,53 @@ Fails:
 
 Example:
   openstack.key_pair(os, name = "ops", public_key = local.read(src = "ops.pub").out.content)
+
+# openstack.volume
+
+Keeps a volume as the course says, or absent.
+
+It ends when the volume can be used, or is gone. The size can grow, also while a server uses the volume; the file system on it does not grow by itself. A volume made from an image keeps the name that the image had.
+
+Fails:
+  With invalid_argument when size is missing to make it. With not_found when there is no such image. With precondition when the course asks for less than its size, for another type, image or zone, or to delete it while a server uses it, or when the endpoint has an owner and the volume lacks its mark. With quota when the project may not have another, or so much. With timeout when the volume is not ready in time. With openstack when it ends in an error, or for anything else that the cloud refuses.
+
+Example:
+  openstack.volume(os, name = "web-1-data", size = 20)
+
+# openstack.server_group
+
+Keeps a server group, which says how the cloud spreads servers over its hosts, or absent.
+
+The policy is needed to make it, and never changes after that. A server joins the group when it is made. A server group has no mark of its owner: it is deleted only when no server is in it.
+
+Fails:
+  With invalid_argument when policy is missing to make it. With precondition when it has another policy, or when a server is in the group to delete. With quota when the project may not have another. With openstack for anything else that the cloud refuses.
+
+Example:
+  openstack.server_group(os, name = "db", policy = "anti-affinity")
+
+# openstack.server
+
+Keeps a server running or stopped, as the course says, or absent.
+
+A new server ends the operation when it is active or, with wait = "ssh_keys", when its host keys are known: cloud-init prints them on the console at the first start, and the plugin reads them there, through the API and over TLS, and keeps those of the kinds Ed25519 and ECDSA in the metadata. Only the call that makes the server reads them: later, whoever is root there can print any. The security groups, the volumes and the metadata can change later, and each list is complete. An absent server is waited for until it is gone; the volumes that the course gave, its ports and its floating IP stay.
+
+Fails:
+  With invalid_argument when image or flavor is missing to make it, or a key of the metadata is the plugin's. With not_found when something that it names is not there. With precondition when it has another image, flavor, network or port, when somebody paused, shelved or resized it, when ssh_keys is asked for a server that another call made without, or when the endpoint has an owner and the server lacks its mark. With quota when the project may not have so much. With timeout when it is not ready in time: it stays, and the next run finds it. With openstack when it ends in the state ERROR, with the reason that the cloud gives, or for anything else that the cloud refuses.
+
+Example:
+  web = openstack.server(os, name = "web-1", image = "debian-13", flavor = "m1.small",
+      networks = ["web"], security_groups = ["web"], key_pair = "ops", wait = "ssh_keys")
+  log.info(web.out.address, web.out.host_keys)
+
+# openstack.console
+
+Reads the end of the console's log of a server, to see why it does not start.
+
+Some images print there the password that they give to a user, and the output of an operation goes into the logbook: ask for few lines.
+
+Fails:
+  With not_found when there is no such server. With precondition when it has no console yet. With forbidden when the credential may not do this. With openstack for anything else that the cloud refuses.
+
+Example:
+  log.info(openstack.console(os, server = "web-1", lines = 20).out.text)

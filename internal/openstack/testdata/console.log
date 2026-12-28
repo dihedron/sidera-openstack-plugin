@@ -1,0 +1,15 @@
+[    0.000000] Linux version 6.12.0 (debian-kernel@lists.debian.org)
+[    8.123456] cloud-init[512]: Cloud-init v. 25.1 running 'modules:final'
+ci-info: no authorized SSH keys fingerprints found for user debian.
+<14>Dec 28 15:30:00 cloud-init: #############################################################
+<14>Dec 28 15:30:00 cloud-init: -----BEGIN SSH HOST KEY FINGERPRINTS-----
+<14>Dec 28 15:30:00 cloud-init: 256 SHA256:x root@web-1 (ED25519)
+<14>Dec 28 15:30:00 cloud-init: -----END SSH HOST KEY FINGERPRINTS-----
+-----BEGIN SSH HOST KEY KEYS-----
+ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBIr7I/f+T3QI7ppVbj79LUklKsWGQ4bLmQl/jUn/FvliyxKP4yf4x3NFlYlFnWI0rD9/LD7D3V9cyexWcXun2V4= root@web-1
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGajeaoP6kLCyKn1ILiXhZ4YF85AkwCXhxMAfd5rlheW root@web-1
+ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDo+31UCcVrV7GnIbZIsi16d3wbUMEZrpJ2ehJYvb/cu40avNgKiy0qCDjz5KJP3J4zIiDqApUJPmqvyKAjzYn0D0Zb/SKgszODNG7sjUYagUae3RP0H49K9qlxRBmhYqHsyC0rPb6unXucxB4X9ecO5MKedCOu4hfzc9fpjEes5sMHQyZN9YZB5wSEefnW5gbtfpf8f4P104iIV/pKGoIGdfsXwE5Cx+76N6Lueb43zyy68yNgHOKr6zA9Bl0FLN5zunYir7H1Y2qrieDO42xWPJ2HwR9txJraIPVDwrC5diX+eZuFB1+MsNDotbirnGnOReLVi7EBODVUqR9rwt9mqwIHsjEoN8drMVm6+TsmvqGVulXxNwNL9/2py0271H9F/sC7qQ+/Q8PzNtY0/BdGTym+HBrhOYas9GxLRpftH72uviqyIfVMW6Y0qNk8Q1syyAdB2Gn+g0wd9AStU4qFjrF6aSenZNr330/s6bBhi8ndutXm8gMM83wdbDcSuqM= root@web-1
+-----END SSH HOST KEY KEYS-----
+[   12.000000] cloud-init[512]: Cloud-init v. 25.1 finished
+
+web-1 login: 

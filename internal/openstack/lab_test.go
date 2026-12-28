@@ -56,6 +56,7 @@ func lab(t *testing.T, change ...func(*connectIn)) *session {
 
 // Every kind can be listed, and what the list has is found by its ID.
 func TestLabRead(t *testing.T) {
+	t.Parallel()
 	s := lab(t)
 	for name, k := range kinds {
 		out, err := list(ctx(t), s, listIn{Kind: name, Limit: 1000})
@@ -93,12 +94,12 @@ const (
 
 // twice makes a call three times: a simulation, which predicts a change, a run
 // that makes it, and another that changes nothing.
-func twice[In any](t *testing.T, s *session, f func(sdk.Ctx, *session, In, bool) (sdk.Plan[objectOut], error), in In) objectOut {
+func twice[In, Out any](t *testing.T, s *session, f func(sdk.Ctx, *session, In, bool) (sdk.Plan[Out], error), in In) Out {
 	t.Helper()
-	var p sdk.Plan[objectOut]
+	var p sdk.Plan[Out]
 	for i, step := range []struct{ write, changed bool }{{false, true}, {true, true}, {true, false}} {
 		var err error
-		if p, err = f(ctx(t), s, in, step.write); err != nil {
+		if p, err = f(labCtx(t), s, in, step.write); err != nil {
 			t.Fatalf("%+v, step %d: %v", in, i, err)
 		}
 		if p.Changed != step.changed {
@@ -114,6 +115,7 @@ func twice[In any](t *testing.T, s *session, f func(sdk.Ctx, *session, In, bool)
 // The objects of Neutron and the key pair go through every state, and leave
 // nothing behind.
 func TestLabNetwork(t *testing.T) {
+	t.Parallel()
 	s := lab(t, owner(labOwner))
 	const name, second = labName, labName + "-2"
 	port1 := []ruleIn{{Direction: "ingress", Protocol: "tcp", Ports: "22", Remote: "0.0.0.0/0"}, {Direction: "ingress", Protocol: "any", Remote: name}, {Direction: "ingress", Protocol: "icmp", Remote: "::/0"}}
@@ -164,7 +166,39 @@ func TestLabNetwork(t *testing.T) {
 	twice(t, s, subnet, subnetIn{Name: second, State: "absent"})
 	twice(t, s, network, networkIn{Name: name, State: "absent"})
 	twice(t, s, keyPair, keyPairIn{Name: name, State: "absent", PublicKey: labKey})
-	for _, k := range []string{"network", "subnet", "router", "security_group", "port", "floating_ip"} {
+	nothingLeft(t, s, "network", "subnet", "router", "security_group", "port", "floating_ip")
+}
+
+// labCtx is the context of a call that gives up after some minutes.
+func labCtx(t *testing.T) sdk.Ctx {
+	t.Helper()
+	c, stop := context.WithTimeout(t.Context(), 8*time.Minute)
+	t.Cleanup(stop)
+	return sdk.Ctx{Context: c}
+}
+
+// sweep runs clean now, for what a run that was cut short has left, and at the
+// end of the test.
+func sweep(t *testing.T, clean func(ctx sdk.Ctx) []error) {
+	t.Helper()
+	run := func(ctx context.Context) {
+		c, stop := context.WithTimeout(ctx, 3*time.Minute)
+		defer stop()
+		for _, err := range clean(sdk.Ctx{Context: c}) {
+			if err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	run(t.Context())
+	t.Cleanup(func() { run(context.WithoutCancel(t.Context())) })
+}
+
+// nothingLeft fails for every object of the kinds that has the mark of the
+// session.
+func nothingLeft(t *testing.T, s *session, of ...string) {
+	t.Helper()
+	for _, k := range of {
 		all, err := s.all(t.Context(), kinds[k], nil)
 		if err != nil {
 			t.Fatal(err)
@@ -175,4 +209,92 @@ func TestLabNetwork(t *testing.T) {
 			}
 		}
 	}
+}
+
+const cirros = "cirros-0.6.3-x86_64-disk"
+
+// A server of Ubuntu tells its host keys, and goes through every state.
+func TestLabServer(t *testing.T) {
+	t.Parallel()
+	const name, disk = labOwner + "-server", labOwner + "-data"
+	s := lab(t, owner(name))
+	sweep(t, func(ctx sdk.Ctx) []error {
+		return []error{
+			errOf(server(ctx, s, serverIn{Name: name, State: "absent"}, true)),
+			errOf(volume(ctx, s, volumeIn{Name: disk, State: "absent"}, true)),
+			errOf(volume(ctx, s, volumeIn{Name: disk + "-2", State: "absent"}, true)),
+			errOf(serverGroup(ctx, s, serverGroupIn{Name: name, State: "absent"}, true)),
+			errOf(port(ctx, s, portIn{Name: name, State: "absent"}, true)),
+			errOf(securityGroup(ctx, s, securityGroupIn{Name: name, State: "absent"}, true)),
+			errOf(network(ctx, s, networkIn{Name: name, State: "absent"}, true)),
+			errOf(keyPair(ctx, s, keyPairIn{Name: name, State: "absent", PublicKey: labKey}, true)),
+		}
+	})
+
+	twice(t, s, network, networkIn{Name: name})
+	twice(t, s, subnet, subnetIn{Name: name, Network: name, CIDR: "10.77.8.0/24"})
+	twice(t, s, securityGroup, securityGroupIn{Name: name})
+	twice(t, s, port, portIn{Name: name, Network: name, Addresses: []string{"10.77.8.50"}, SecurityGroups: []string{name}})
+	twice(t, s, keyPair, keyPairIn{Name: name, PublicKey: labKey})
+	twice(t, s, serverGroup, serverGroupIn{Name: name, Policy: "soft-anti-affinity"})
+	twice(t, s, volume, volumeIn{Name: disk, Size: 1})
+	twice(t, s, volume, volumeIn{Name: disk + "-2", Size: 1})
+
+	// everything that a creation can say; then what can change
+	out := twice(t, s, server, serverIn{Name: name, State: "running", Image: "ubuntu-24.04", Flavor: "ds1G", Networks: []string{name}, Ports: []string{name}, SecurityGroups: []string{name}, KeyPair: name,
+		Volumes: []string{disk}, UserData: "#cloud-config\npackage_update: false\n", Metadata: map[string]string{"role": "web"}, ServerGroup: name, Wait: "ssh_keys"})
+	if !strings.Contains(out.HostKeys, "ssh-ed25519 AAAA") || !strings.HasPrefix(out.Address, "10.77.8.") || len(out.Addresses[name]) != 2 {
+		t.Errorf("%+v", out)
+	}
+	if text, err := console(ctx(t), s, consoleIn{Server: name, Lines: 5}); err != nil || text.Text == "" {
+		t.Errorf("%+v, %v", text, err)
+	}
+	twice(t, s, volume, volumeIn{Name: disk, Size: 2}) // in use
+	twice(t, s, server, serverIn{Name: name, State: "running", SecurityGroups: []string{name, "default"}, Metadata: map[string]string{"role": "db", "sidera_user": "ubuntu"}, Volumes: []string{disk + "-2"}})
+	twice(t, s, server, serverIn{Name: name, State: "stopped", Metadata: map[string]string{}, Volumes: []string{}})
+	twice(t, s, server, serverIn{Name: name, State: "running", Image: "ubuntu-24.04", Flavor: "ds1G"})
+	failsWith(t, errOf(server(ctx(t), s, serverIn{Name: name, State: "running", Image: cirros}, true)), "precondition", "ubuntu-24.04")
+	failsWith(t, errOf(serverGroup(ctx(t), s, serverGroupIn{Name: name, State: "absent"}, true)), "precondition", "1 servers")
+	other := lab(t, owner("somebody-else"))
+	failsWith(t, errOf(server(ctx(t), other, serverIn{Name: name, State: "absent"}, true)), "precondition", "somebody-else")
+
+	twice(t, s, server, serverIn{Name: name, State: "absent"})
+	twice(t, s, serverGroup, serverGroupIn{Name: name, State: "absent"})
+	twice(t, s, volume, volumeIn{Name: disk, State: "absent"})
+	twice(t, s, volume, volumeIn{Name: disk + "-2", State: "absent"})
+	nothingLeft(t, s, "server", "volume")
+}
+
+// Volumes, and a server that starts from one.
+func TestLabVolume(t *testing.T) {
+	t.Parallel()
+	const name = labOwner + "-volume"
+	s := lab(t, owner(name))
+	sweep(t, func(ctx sdk.Ctx) []error {
+		return []error{
+			errOf(server(ctx, s, serverIn{Name: name, State: "absent"}, true)),
+			errOf(server(ctx, s, serverIn{Name: name + "-none", State: "absent"}, true)),
+			errOf(volume(ctx, s, volumeIn{Name: name, State: "absent"}, true)),
+			errOf(network(ctx, s, networkIn{Name: name, State: "absent"}, true)),
+		}
+	})
+	var types struct {
+		Types []object `json:"volume_types"`
+	}
+	if err := s.get(t.Context(), "volume", "types", &types); err != nil || len(types.Types) == 0 {
+		t.Fatalf("%v, %v", types, err)
+	}
+	of := types.Types[0].text("name")
+
+	twice(t, s, volume, volumeIn{Name: name, Size: 1, Type: of, Image: cirros, Description: new("the lab of the plugin")})
+	twice(t, s, volume, volumeIn{Name: name, Size: 2, Type: of, Image: cirros, Description: new("")})
+	failsWith(t, errOf(volume(ctx(t), s, volumeIn{Name: name, Size: 1}, true)), "precondition", "cannot shrink")
+	twice(t, s, volume, volumeIn{Name: name, State: "absent"})
+
+	twice(t, s, network, networkIn{Name: name})
+	twice(t, s, subnet, subnetIn{Name: name, Network: name, CIDR: "10.77.9.0/24"})
+	twice(t, s, server, serverIn{Name: name, State: "stopped", Image: cirros, Flavor: "cirros256", Networks: []string{name}, RootVolume: &rootVolumeIn{Size: 1, Type: of}, Volumes: []string{}, Wait: "active"})
+	failsWith(t, errOf(server(ctx(t), s, serverIn{Name: name + "-none", State: "running", Image: cirros, Flavor: "cirros256", Zone: "no-such-zone", Networks: []string{name}}, true)), "openstack", "availability zone")
+	twice(t, s, server, serverIn{Name: name, State: "absent"})
+	nothingLeft(t, s, "server", "volume")
 }

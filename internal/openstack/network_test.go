@@ -143,9 +143,9 @@ func TestRefused(t *testing.T) {
 		err       error
 		kind, say string
 	}{
-		"change without the mark": {errOf(network(ctx(t), s, networkIn{Name: "web", MTU: new(9)}, true)), "precondition", "sidera:lab"},
-		"delete without the mark": {errOf(network(ctx(t), s, networkIn{Name: "web", State: "absent"}, true)), "precondition", "sidera:lab"},
-		"and in a simulation":     {errOf(network(ctx(t), s, networkIn{Name: "web", State: "absent"}, false)), "precondition", "sidera:lab"},
+		"change without the mark": {errOf(network(ctx(t), s, networkIn{Name: "web", MTU: new(9)}, true)), "precondition", "owner lab"},
+		"delete without the mark": {errOf(network(ctx(t), s, networkIn{Name: "web", State: "absent"}, true)), "precondition", "owner lab"},
+		"and in a simulation":     {errOf(network(ctx(t), s, networkIn{Name: "web", State: "absent"}, false)), "precondition", "owner lab"},
 		"an ID that is not there": {errOf(network(ctx(t), s, networkIn{Name: id1}, true)), "not_found", "give a name"},
 		"another range":           {errOf(subnet(ctx(t), s, subnetIn{Name: "a", Network: "web", CIDR: "10.1.0.0/24"}, true)), "precondition", "cidr is 10.0.0.0/24, not 10.1.0.0/24"},
 		"another network":         {errOf(subnet(ctx(t), s, subnetIn{Name: "a", Network: "own", CIDR: "10.0.0.0/24"}, true)), "precondition", "network is n1, not n2"},
@@ -179,7 +179,7 @@ func TestRefused(t *testing.T) {
 	}
 }
 
-func errOf(_ sdk.Plan[objectOut], err error) error { return err }
+func errOf[Out any](_ sdk.Plan[Out], err error) error { return err }
 
 // A creation whose answer is lost is not sent again: the plugin finds what it
 // made by the key of the call.

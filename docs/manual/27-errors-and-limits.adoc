@@ -27,16 +27,16 @@ A failed operation has a kind, which sidera shows with its message and keeps in 
 | The quota of the project is used up; the message of the cloud names the resource.
 
 | `precondition`
-| An argument that counts only at creation has another value, the object lacks the mark of the owner, another run left it half made, it is in use, or a list is longer than `limit`. In a simulation, it is reported as a warning.
+| An argument that counts only at creation has another value, the object lacks the mark of the owner, another run left it half made, it is in use, somebody paused or resized the server, its host keys are not known, or a list is longer than `limit`. In a simulation, it is reported as a warning.
 
 | `concurrent_modification`
 | Someone changed the object between the operation's read and its change. Run the course again.
 
 | `timeout`
-| The deadline of the operation came first. Give the call a longer `_timeout`.
+| The deadline of the operation came first. Give the call a longer `_timeout`. A server or a volume that was on its way stays, and the next run finds it.
 
 | `openstack`
-| Anything else that the cloud refuses, or an answer that the plugin cannot read.
+| A server or a volume that ends in an error, with the reason of the cloud; anything else that the cloud refuses; or an answer that the plugin cannot read.
 |===
 
 === What is tried again
@@ -47,6 +47,9 @@ A GET that ends with the status 429, 502, 503 or 504 is sent again up to eight t
 
 * Version 3 of Keystone only.
 * The modes of IPv6 addresses (SLAAC, DHCPv6) of a subnet cannot be set.
+* A server that is made cannot get another flavor, image or network, and cannot be paused, shelved or rebuilt.
+* The user data is at most about 48 KiB, and a value of the metadata 255 characters.
+* RSA host keys are not kept: they are longer than a value of the metadata can be.
 * A rule for ICMP lets every type of message through.
 * An answer longer than 32 MiB is an error.
 * There is no setting for a proxy: requests go straight to the addresses of the catalog.

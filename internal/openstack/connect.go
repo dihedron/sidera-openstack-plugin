@@ -52,6 +52,7 @@ type session struct {
 	in   connectIn
 	base string // the address of Keystone, without the version
 	http http.Client
+	poll time.Duration // between two looks at what the course waits for, at first
 
 	mu      sync.Mutex // guards what follows until the sign-in has filled it
 	c       *gophercloud.ProviderClient
@@ -107,7 +108,7 @@ func connect(_ context.Context, in connectIn) (*session, error) {
 		}
 		transport.TLSClientConfig.RootCAs = pool
 	}
-	return &session{in: in, base: base, http: http.Client{
+	return &session{in: in, base: base, poll: 2 * time.Second, http: http.Client{
 		Transport:     guard{transport},
 		Timeout:       in.Timeout,
 		CheckRedirect: stay,

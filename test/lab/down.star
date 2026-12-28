@@ -7,6 +7,11 @@ load("//cloud.star", "NAME", "OWNER", "cloud")
 REQUIRES = requires(sidera = "[0.19.0,)", plugins = {"openstack": "[0.0.1,)"})
 
 def main(ctx):
+    """Deletes the server and all that came with it.
+
+    Fails:
+      When something with the mark of the lab is left.
+    """
     os = cloud()
     openstack.server(os, name = NAME, state = "absent", _timeout = "5m")
     openstack.floating_ip(os, name = NAME, state = "absent")

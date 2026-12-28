@@ -12,6 +12,15 @@ load("//cloud.star", "NAME", "OWNER", "cloud")
 REQUIRES = requires(sidera = "[0.19.0,)", plugins = {"openstack": "[0.0.1,)"})
 
 def main(ctx):
+    """Makes the server and its network, and logs in to it with the key of its console.
+
+    Returns:
+      struct: owner, the mark; address, the floating IP; and hostname, what the server
+        calls itself. None in a simulation.
+
+    Fails:
+      When the server answers with another name than the one that it was given.
+    """
     os = cloud()
     key = local.ssh_key(dest = "secrets/lab", comment = NAME)
     openstack.key_pair(os, name = NAME, public_key = key.out.public_key)

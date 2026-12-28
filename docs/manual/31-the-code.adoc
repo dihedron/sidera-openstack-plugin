@@ -1,0 +1,28 @@
+== The code
+
+The plugin is a Go module of its own, `github.com/dihedron/sidera-openstack-plugin`, built on sidera's SDK (`github.com/dihedron/sidera/pkg/sdk`) and on gophercloud (`github.com/gophercloud/gophercloud/v2`).
+
+[cols="1,3"]
+|===
+| Package | What it holds
+
+| `cmd/sidera-openstack`
+| The binary. Started by sidera, it serves the plugin over go-plugin's gRPC (`sdk.Serve`); started by a person, it parses the command line and answers `version`.
+
+| `internal/command`
+| The command line, on go-flags: the one command `version`, in `internal/command/version`, with `-v` and `-u`.
+
+| `internal/openstack`
+| The plugin: `Plugin()` in `internal/openstack/plugin.go`, which gives sidera the namespace `openstack`, its endpoint and its operations.
+
+| `pkg/metadata`
+| The build's metadata, set at link time: name, version, commit, build time, licence.
+|===
+
+=== The operations
+
+* `internal/openstack/connect.go` holds the endpoint, a `*session`: the arguments, the sign-in at the first request, the project, the catalog and the end of the token. Every request goes through its `guard`, those that gophercloud makes for itself included.
+* `internal/openstack/request.go` finds the address of a service in the catalog, sends a request, sends it again when that is safe, and turns an error into one of the kinds.
+* `internal/openstack/objects.go` has the table of the kinds of object: where the API has each, and how its lists are written. `find`, `info` and `list` work from it for every kind alike.
+
+The documentation of the operations is in `internal/openstack/docs/openstack.md`.

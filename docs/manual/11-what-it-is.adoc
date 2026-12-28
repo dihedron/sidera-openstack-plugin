@@ -1,0 +1,23 @@
+== What the plugin is
+
+sidera-openstack-plugin adds the namespace `openstack` to sidera. Its operations work with what a project has in an OpenStack cloud, through the APIs of the cloud, from the controller. A course needs an address and a credential, and no access to the machines of the cloud.
+
+This version reads: it finds an object by its name, lists the objects of a kind, and reads any path of a service. The operations that ensure networks, security groups, volumes, key pairs and servers follow.
+
+=== What it needs
+
+* sidera 0.19.0 or later.
+* An OpenStack with version 3 of Keystone. The plugin is tested on DevStack.
+* A credential of a project (<<Access to the cloud>>).
+
+The operations run on the controller, so the plugin runs where sidera does: Linux, macOS or Windows, on amd64 or arm64.
+
+=== What a release holds
+
+Each release, on https://github.com/dihedron/sidera-openstack-plugin/releases[GitHub], holds:
+
+* an archive for each platform, `sidera-openstack-plugin_VERSION_OS_ARCH.tar.gz` (`.zip` for Windows), with the binary `sidera-openstack`, the licence and the README;
+* the source archive, `sidera-openstack-plugin_VERSION_source.tar.gz`;
+* a software bill of materials for each archive;
+* this manual, `sidera-openstack-plugin-manual-VERSION.pdf`;
+* `checksums.txt`, the SHA-256 of every file above, and `checksums.txt.asc`, its signature.

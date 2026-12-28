@@ -1,0 +1,33 @@
+== Access to the cloud
+
+=== An application credential
+
+Give a course an application credential, and not a password. It belongs to one project, can expire, can be limited to some calls, and is revoked alone. Make one with the client of OpenStack, signed in to the project that the courses manage:
+
+[source,bash]
+----
+openstack application credential create sidera --expiration 2027-06-30T00:00:00
+----
+
+It prints the `id`, which is no secret, and the `secret`, which it shows once: keep it where the course reads its secrets, such as Vault. Do not add `--unrestricted`: such a credential can make others. A cloud that supports access rules can limit it further, with `--access-rules`.
+
+[source,python]
+----
+os = openstack.connect(
+    auth_url = "https://keystone.example.org:5000/v3",
+    credential_id = "2b85646eaeb2440c855329abd7563cf9",
+    credential_secret = secret("vault:kv/openstack#secret"),
+)
+----
+
+=== A user and a password
+
+A cloud without application credentials takes a user, with `user`, `password` and `project`, and `user_domain` and `project_domain` when they are not `Default`. The password often opens more than one project, and does not expire: prefer the credential.
+
+=== Certificates
+
+Every address must be `https`, that of Keystone and those of the services in its catalog; only a loopback address may do without, for tests. A cloud whose certificates are from a CA of its own needs that CA, in PEM, as `ca_cert`: then it is the only one trusted. There is no way to turn the check off.
+
+=== Nothing from the environment
+
+The plugin starts with an empty environment, and reads neither `clouds.yaml` nor `OS_*` variables. To take a secret from a variable, the course says so: `secret("env:OS_SECRET")`.

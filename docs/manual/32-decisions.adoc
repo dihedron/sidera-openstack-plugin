@@ -1,0 +1,24 @@
+== Decisions
+
+[cols="1,3"]
+|===
+| Decision | Why
+
+| gophercloud for the sign-in and the requests, but not its types for each object
+| It knows the ways of Keystone, renews tokens and waits when a cloud is busy. Objects stay the JSON that the cloud gives: one piece of code reads every kind, and a course sees fields that no Go type names, such as those of an extension.
+
+| The address of a service comes from the catalog alone
+| gophercloud can ask each service for its versions first. The plugin adds the version where Neutron and Glance leave it out, and saves a request that some clouds answer wrongly behind a proxy.
+
+| `connect` makes no request
+| An endpoint that a branch of the course does not use costs nothing, and a course can be loaded and checked without the cloud.
+
+| Two objects of one name are an error
+| OpenStack allows them. To take the first would change the wrong server one day.
+
+| The filter of a list is compared by the plugin
+| Services differ in what they do with a filter that they do not know, and some ignore it.
+
+| Only the query of a link to the next page is used
+| Behind a proxy, the rest of the link is often an address that nobody can reach, or one without TLS.
+|===

@@ -1,0 +1,50 @@
+== Errors and limits
+
+=== Error kinds
+
+A failed operation has a kind, which sidera shows with its message and keeps in the logbook; a course can test it with `attempt`. The messages name the address of Keystone, the request and, when the cloud refuses it, the status and the ID of the request, which the administrators of the cloud need.
+
+[cols="1,3"]
+|===
+| Kind | Meaning, and what to do
+
+| `invalid_argument`
+| The call is wrong: two ways to sign in or none, an address without TLS, a region that the catalog does not have, a path that leaves the service, or a filter on a field that does not exist. Fix the course.
+
+| `endpoint_unreachable`
+| Nobody answers at the address, no Keystone of version 3 is there, or the certificate is not trusted: give the CA as `ca_cert`.
+
+| `forbidden`
+| Keystone refuses the credential (wrong, expired or revoked), or the credential may not do this.
+
+| `not_found`
+| The cloud does not have the service, or what an operation needs is not there. `openstack.info` and `openstack.query` never fail so for an object: they give `exists = False`.
+
+| `ambiguous`
+| Two objects have the name. Use the ID, or rename one of them.
+
+| `quota`
+| The quota of the project is used up; the message of the cloud names the resource.
+
+| `precondition`
+| A list is longer than `limit`, or the state of an object does not allow the request.
+
+| `concurrent_modification`
+| Someone changed the object between the operation's read and its change. Run the course again.
+
+| `timeout`
+| The deadline of the operation came first. Give the call a longer `_timeout`.
+
+| `openstack`
+| Anything else that the cloud refuses, or an answer that the plugin cannot read.
+|===
+
+=== What is tried again
+
+A GET that ends with the status 429, 502, 503 or 504 is sent again up to eight times, with pauses that grow from half a second to 30 seconds, or as long as the cloud asks with `Retry-After`. A pause that would end after the deadline of the operation is not begun: the operation fails at once with what the cloud said. Of the other requests, only one that got a 429 is sent again, as that says that nothing was done.
+
+=== Known limits
+
+* Version 3 of Keystone only.
+* An answer longer than 32 MiB is an error.
+* There is no setting for a proxy: requests go straight to the addresses of the catalog.

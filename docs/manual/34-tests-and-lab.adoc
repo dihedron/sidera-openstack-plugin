@@ -1,0 +1,15 @@
+== Tests and the lab
+
+=== Unit tests
+
+`make test` runs them with coverage and the race detector. `internal/openstack/fake_test.go` is a cloud on `httptest`: Keystone, Nova, Neutron, Cinder and Glance, each at a path of its own, with pages, tokens that expire, and answers that a test puts in the place of its own. The tests cover each refusal of `connect`, a wrong address, credential and certificate, a catalog with an address without TLS, redirects, every kind of error, and what is sent again.
+
+`make fuzz` runs the fuzz targets, such as the reader of a cloud's errors; `go test` runs their seeds anyway.
+
+=== The lab
+
+`make lab` runs the operations against a real OpenStack. By default it is the DevStack that the modules `lxd-nodes` and `devstack` of sidera's module library make in one virtual machine with 16 GiB of memory. `LAB=DIR` names another cloud: a directory with `connection.json` (`auth_url`, `credential_id`, `region`), `credential.secret` and `ca.crt`.
+
+=== Releasing
+
+`RELEASING.md` says how: a tag `vX.Y.Z` runs the Release workflow, which builds this manual with the tag's version, the archives for every platform and their SBOMs, and signs `checksums.txt`, which covers them all, with the plugin's packaging key.

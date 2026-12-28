@@ -1,0 +1,38 @@
+== Threat model
+
+=== Assets and boundaries
+
+The plugin holds the credential of a project, and the token made from it. Whoever has either can do in the project all that it allows. The plugin runs as a child process of sidera, which checks its binary against the hash pinned in `sidera.lock`, starts it with an empty environment, and gives it the secrets of the endpoints that a course declares, nothing else.
+
+The operator and the course trust the plugin. The plugin trusts the cloud as far as its certificate vouches for it, and still bounds what it reads.
+
+=== Threats
+
+[cols="2,3,2"]
+|===
+| Threat | Mitigation | Residual risk
+
+| The credential leaks
+| `credential_secret` and `password` are secrets: sidera redacts them, they stay in the plugin's memory, and no error has them
+| Whoever has it can use it until it is revoked. Give it an expiry, and one project
+
+| The token leaks
+| It stays in memory, and is revoked at the end. An address without TLS is refused, in `auth_url` and in the catalog. A redirect to another host is not followed
+| A run that is killed leaves a token until it expires
+
+| Somebody answers in the place of the cloud
+| The certificate is always checked; with `ca_cert`, against that CA only
+| Whoever holds the key of the certificate, or the CA
+
+| A course reads or takes the wrong object
+| Two objects of one name are an error, with their IDs
+| An object that somebody renamed
+
+| A cloud sends huge, endless or malformed answers
+| At most 32 MiB for an answer and 1000 pages for a list; the reader of errors is fuzzed, and what it gives is one short line without control characters
+| The limits of Go's JSON decoder
+
+| A cloud that is down holds a run
+| Every request has a timeout, and every operation a deadline
+|
+|===

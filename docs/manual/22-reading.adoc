@@ -1,0 +1,41 @@
+== Reading
+
+=== One object
+
+`openstack.info` finds an object by its name or its ID:
+
+[source,python]
+----
+net = openstack.info(os, kind = "network", name = "web")
+if net.out.exists:
+    log.info(net.out.id, json.decode(net.out.json)["mtu"])
+----
+
+An object that is not there is an answer: `exists` is `False`. OpenStack lets two objects have one name, and the plugin never chooses between them: that is the error `ambiguous`, whose message has the IDs. An ID wins over the same text as a name.
+
+A floating IP has no name: its description stands for one, and its address works too. A key pair has no ID but its name.
+
+An administrator sees the objects of every project. The plugin leaves out those of others, except for networks, subnets, images and flavors, which projects share.
+
+=== Many objects
+
+`openstack.list` reads all the pages of a list. The filter names fields as the API gives them, and the text that each must have:
+
+[source,python]
+----
+down = openstack.list(os, kind = "server", filter = {"status": "SHUTOFF"})
+names = [server["name"] for server in json.decode(down.out.json)]
+----
+
+The plugin compares the fields itself. Clouds differ in what they do with a filter: Nova ignores one that it does not know, and would give every server. A field that no object has is an error, as it is most often misspelt.
+
+`limit` says how many objects the course expects at most. More are an error, and not a list cut short.
+
+=== Any path
+
+`openstack.query` reads what has no operation. `service` is `compute`, `network`, `volume` or `image`, or the type of another service in the catalog, such as `dns` or `load-balancer`. The path goes under the address of the service. For the first four that address has the version in it, so the path is `limits`, or `agents`; for the others it is as the catalog has it, and the path often starts with the version:
+
+[source,python]
+----
+zones = json.decode(openstack.query(os, service = "dns", path = "v2/zones").out.json)
+----

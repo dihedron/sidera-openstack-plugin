@@ -8,14 +8,23 @@ The design is in sidera's repository: [sidera-openstack-plugin.md](https://githu
 
 ## Status
 
-In development: there is no release yet. What works today is the endpoint; the operations that keep networks, subnets, routers, security groups, ports, floating IPs, key pairs, volumes, server groups and servers; `openstack.object` for the rest of the API; the servers of a project as a source of the fleet; and `openstack.info`, `openstack.list`, `openstack.query` and `openstack.console`. The first release comes next. It needs sidera 0.19.0 or later.
+Version 0.1.0, the first release: a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.19.0 or later.
+
+New in 0.1.0:
+
+- **What a project has, kept as a course says**: networks, subnets, routers, security groups, ports, floating IPs, key pairs, volumes, server groups and servers. A second run changes nothing, and what the plugin did not make is read, but never changed or deleted.
+- **The states of a server**: running, shut down, powered off, paused and shelved.
+- **The rest of the API**: `openstack.object` for what has no operation of its own, and `openstack.info`, `openstack.list`, `openstack.query` and `openstack.console` to read.
+- **The fleet**: the servers of a project as a source of hosts, with the host keys from their consoles.
+
+Known limits: it was tried on DevStack only, with Keystone, Nova, Neutron, Glance and Cinder, and not on a public cloud. There are no operations of their own for images, load balancers, DNS and object storage.
 
 ## Use
 
 ```python
 load("@op//openstack", "openstack")
 
-REQUIRES = requires(sidera = "[0.19.0,)", plugins = {"openstack": "[0.0.0,)"})
+REQUIRES = requires(sidera = "[0.19.0,)", plugins = {"openstack": "[0.1.0,)"})
 
 def main(ctx):
     os = openstack.connect(

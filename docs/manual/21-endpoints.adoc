@@ -6,7 +6,7 @@ Every operation of `openstack` takes an endpoint first: one project of one cloud
 ----
 load("@op//openstack", "openstack")
 
-REQUIRES = requires(sidera = "[0.19.0,)", plugins = {"openstack": "[0.0.0,)"})
+REQUIRES = requires(sidera = "[0.19.0,)", plugins = {"openstack": "[0.1.0,)"})
 
 def main(ctx):
     os = openstack.connect(

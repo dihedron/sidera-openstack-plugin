@@ -33,7 +33,7 @@ VERSION is the release's, such as {revnumber}, without a `v`.
 ----
 load("@op//openstack", "openstack")
 
-REQUIRES = requires(sidera = "[0.19.0,)", plugins = {"openstack": "[0.0.0,)"})
+REQUIRES = requires(sidera = "[0.19.0,)", plugins = {"openstack": "[0.1.0,)"})
 ----
 
 `sidera operation list` names the operations of `openstack` with the others, and `sidera operation show openstack.list` shows the arguments and outputs of one of them, as <<Reference>> does.

@@ -43,6 +43,10 @@ A failed operation has a kind, which sidera shows with its message and keeps in 
 
 A GET that ends with the status 429, 502, 503 or 504 is sent again up to eight times, with pauses that grow from half a second to 30 seconds, or as long as the cloud asks with `Retry-After`. A pause that would end after the deadline of the operation is not begun: the operation fails at once with what the cloud said. Of the other requests, only one that got a 429 is sent again, as that says that nothing was done. After a creation whose answer is lost, the plugin looks for the object with the key of the call, and never makes a second one.
 
+=== What the page of a run shows
+
+With sidera 0.26.0 or later, the page of a run in `sidera serve`, the logbook and the API have every request that an operation makes to the cloud, as a `curl` command, and its answer. The token is never in them, a sign-in has no bodies, and `adminPass`, the password that Nova makes for a new server, and `user_data` are masked. The end of the token belongs to no operation, and is not shown.
+
 === Known limits
 
 * Version 3 of Keystone only.

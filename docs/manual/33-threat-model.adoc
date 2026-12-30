@@ -20,6 +20,10 @@ The operator and the course trust the plugin. The plugin trusts the cloud as far
 | It stays in memory, and is revoked at the end. An address without TLS is refused, in `auth_url` and in the catalog. A redirect to another host is not followed
 | A run that is killed leaves a token until it expires
 
+| A request or an answer that sidera records has a secret
+| The bodies of a sign-in are not recorded, the token, `adminPass` and `user_data` are masked, and sidera masks the secrets of the run and the values under names such as `password`
+| What the cloud answers under a harmless name, such as a password in the metadata of a server
+
 | Somebody answers in the place of the cloud
 | The certificate is always checked; with `ca_cert`, against that CA only
 | Whoever holds the key of the certificate, or the CA

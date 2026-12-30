@@ -3,7 +3,7 @@ module github.com/dihedron/sidera-openstack-plugin
 go 1.27.5
 
 require (
-	github.com/dihedron/sidera v0.25.1-0.20261230192806-de371fd388ce
+	github.com/dihedron/sidera v0.26.0
 	github.com/gophercloud/gophercloud/v2 v2.16.0
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/joho/godotenv v1.5.1

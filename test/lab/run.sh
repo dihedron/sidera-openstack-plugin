@@ -5,7 +5,7 @@
 #
 #   test/lab/run.sh STATE     the directory of the DevStack: fleet.star and secrets/
 #
-# SIDERA is the sidera to use; default: the one in the PATH.
+# SIDERA is the sidera to use, 0.26.0 or later; default: the one in the PATH.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 state=$(cd "${1:?want the directory of the DevStack}" && pwd)
@@ -45,6 +45,13 @@ unchanged() {
 "$sidera" course simulate up.star
 made=yes
 "$sidera" course apply up.star
+# the events have the requests, and neither the credential nor the password that Nova made
+events=$(cat .sidera/runs/*/events.jsonl)
+grep -q '"adminPass\\": \\"\*\*\*' <<<"$events" || { echo "the request for the server is not in the events" >&2; exit 1; }
+if grep -qF -f <(grep . secrets/credential.secret) <<<"$events"; then
+	echo "the credential is in the events" >&2
+	exit 1
+fi
 "$sidera" course apply up.star | tee again.txt
 unchanged again.txt
 "$sidera" fleet show -f plugin:openstack | tee hosts.txt

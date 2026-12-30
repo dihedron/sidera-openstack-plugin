@@ -109,7 +109,7 @@ func connect(_ context.Context, in connectIn) (*session, error) {
 		transport.TLSClientConfig.RootCAs = pool
 	}
 	return &session{in: in, base: base, poll: 2 * time.Second, http: http.Client{
-		Transport:     guard{transport},
+		Transport:     record(guard{transport}),
 		Timeout:       in.Timeout,
 		CheckRedirect: stay,
 	}}, nil
@@ -144,6 +144,18 @@ func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
 		resp.Body = http.MaxBytesReader(nil, resp.Body, maxAnswer)
 	}
 	return resp, err
+}
+
+// record shows the requests of an operation, with their answers, on the page of
+// the run. The bodies of Keystone's tokens have the credential and the catalog;
+// adminPass is the password that Nova makes for a new server, and user_data is
+// in base64, where sidera would not know a secret.
+func record(next http.RoundTripper) http.RoundTripper {
+	return sdk.HTTPRecorder{
+		Next:         next,
+		SignIn:       func(r *http.Request) bool { return strings.HasSuffix(r.URL.Path, "/auth/tokens") },
+		SecretFields: []string{"adminPass", "user_data"},
+	}
 }
 
 // stay follows a redirect on the same host only: the token is for the host
